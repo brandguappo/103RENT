@@ -1,6 +1,7 @@
 import { api, esc, money, icon, img, toast, haptic, confirmDialog, compressImage, openOperator, STATUS, dt, $, $$ } from './lib.js';
 import { state, topbar, go, loadCatalog } from './app.js';
 import { photoViewer } from './viewer.js';
+const BIKE_BRANDS = ['Honda', 'Yamaha', 'Vespa', 'Kawasaki', 'BMW'];
 
 const app = $('#app');
 const has = (p) => state.me?.permissions?.includes(p);
@@ -158,12 +159,12 @@ async function viewProducts(params) {
     $('#list').innerHTML = list.length ? list.map((p) => `<a class="list-item ${p.is_active ? '' : 'off'}" href="#/admin/products/${p.id}">
       <div class="th">${img(p.images[0])}</div>
       <div class="info"><div class="t">${esc(p.title)}</div>
-      <div class="s">${p.sku ? `арт. ${esc(p.sku)} · ` : ''}${money(p.price)} · ${esc((p.category_ids?.length ? p.category_ids : p.category_id ? [p.category_id] : []).map((x) => catName[x]).filter(Boolean).join(', ') || 'Без категории')}${p.in_stock ? '' : ' · недоступен'}${p.is_active ? '' : ' · скрыт'}</div>
+      <div class="s">${p.engine_cc ? `${p.engine_cc} cc · ` : ''}${p.sku ? `${esc(p.sku)} · ` : ''}${money(p.price)} · ${esc((p.category_ids?.length ? p.category_ids : p.category_id ? [p.category_id] : []).map((x) => catName[x]).filter(Boolean).join(', ') || 'Без категории')}${p.in_stock ? '' : ' · недоступен'}${p.is_active ? '' : ' · скрыт'}</div>
       ${p.scheduled ? `<div class="sched">${icon('clock', 13)} Выйдет ${esc(dt(p.publish_at))}</div>` : ''}</div>
       ${icon('chevron', 18)}</a>`).join('')
       : filter === 'scheduled' && !q
-        ? `<div class="empty">${icon('clock', 44)}<div class="tt">Отложенных товаров нет</div>При добавлении товара выберите «По расписанию»</div>`
-        : `<div class="empty">${icon('box', 44)}<div class="tt">${products.length ? 'Ничего не нашлось' : 'Товаров пока нет'}</div><a class="btn sm" href="#/admin/products/new">Добавить товар</a></div>`;
+        ? `<div class="empty">${icon('clock', 44)}<div class="tt">Отложенных байков нет</div>При добавлении байка выберите «По расписанию»</div>`
+        : `<div class="empty">${icon('box', 44)}<div class="tt">${products.length ? 'Ничего не нашлось' : 'Байков пока нет'}</div><a class="btn sm" href="#/admin/products/new">Добавить байк</a></div>`;
   };
   $('#q').addEventListener('input', render);
   render();
@@ -177,26 +178,34 @@ async function viewProductForm(id, params) {
   const backTo = fromCatalog ? (isNew ? '#/' : `#/p/${id}`) : '#/admin/products';
   const [cats, p] = await Promise.all([
     api('/admin/categories'),
-    isNew ? Promise.resolve({ title: '', brand: '', sku: '', price: '', deposit: '', price_week: '', price_month: '', old_price: '', description: '', specs: [], sizes: [], sizes_out: [], images: [], in_stock: true, is_active: true, sort: 0, category_id: null, category_ids: [], publish_at: null }) : api(`/admin/products/${id}`),
+    isNew ? Promise.resolve({ title: '', brand: '', sku: '', engine_cc: '', year: '', style: '', min_days: 1, price: '', deposit: '', price_week: '', price_month: '', old_price: '', description: '', specs: [], sizes: [], sizes_out: [], images: [], in_stock: true, is_active: true, sort: 0, category_id: null, category_ids: [], publish_at: null }) : api(`/admin/products/${id}`),
   ]);
   const images = [...p.images];
   let specs = p.specs.length ? [...p.specs] : [{ label: '', value: '' }];
 
   let scheduled = !!(p.publish_at && new Date(p.publish_at) > new Date());
-  app.innerHTML = `${topbar(fromCatalog ? 'Каталог' : 'Товары', backTo)}
+  app.innerHTML = `${topbar(fromCatalog ? 'Каталог' : 'Байки', backTo)}
     <h1>${isNew ? 'Новый байк' : 'Редактирование'}</h1>
     <div class="field"><label>Фотографии</label><div class="img-grid" id="imgs"></div>
       <input type="file" id="file" accept="image/*" multiple hidden>
       <div class="hint">Первое фото — обложка. До 10 фото, сжимаются автоматически.</div></div>
-    <div class="field"><label>Название *</label><input class="input" id="title" value="${esc(p.title)}" placeholder="Например, Air Jordan 4 Black Cat"></div>
+    <div class="field"><label>Модель *</label><input class="input" id="title" value="${esc(p.title)}" placeholder="Например, PCX 160"></div>
+    <div class="field"><label>Марка</label>
+      <div class="chips wrap" id="brandPick">${BIKE_BRANDS.map((x) => `<button type="button" class="chip" data-br="${x}">${x}</button>`).join('')}</div>
+      <input class="input" id="brand" value="${esc(p.brand)}" placeholder="Honda" style="margin-top:8px"></div>
     <div class="row2">
-      <div class="field"><label>Бренд</label><input class="input" id="brand" value="${esc(p.brand)}" placeholder="Nike"></div>
-      <div class="field"><label>Артикул</label><input class="input" id="sku" value="${esc(p.sku || '')}" placeholder="FV5029-006" autocapitalize="characters" spellcheck="false"></div>
+      <div class="field"><label>Объём, cc</label><input class="input" id="cc" type="number" inputmode="numeric" value="${esc(p.engine_cc || '')}" placeholder="160"></div>
+      <div class="field"><label>Год</label><input class="input" id="year" type="number" inputmode="numeric" value="${esc(p.year || '')}" placeholder="2024"></div>
     </div>
+    <div class="row2">
+      <div class="field"><label>Госномер</label><input class="input" id="sku" value="${esc(p.sku || '')}" placeholder="กข 1234" spellcheck="false"><div class="hint">Видят только сотрудники</div></div>
+      <div class="field"><label>Мин. срок, дней</label><input class="input" id="minDays" type="number" inputmode="numeric" min="1" value="${esc(p.min_days || 1)}"></div>
+    </div>
+    <div class="field"><label>Плёнка и тюнинг</label><input class="input" id="style" value="${esc(p.style || '')}" placeholder="Матовая чёрная плёнка, выхлоп Akrapovic, LED" maxlength="200"></div>
     <div class="field"><label>Категории</label>
       <div class="chips wrap" id="catPick"></div>
       <div class="sheet-inline" style="padding:8px 0 0"><input class="input" id="newCat" placeholder="Новая категория" maxlength="60"><button type="button" class="btn light sm" id="newCatAdd" style="height:46px">${icon('plus', 18)}</button></div>
-      <div class="hint">Можно выбрать несколько, товар появится в каждой. Первая выбранная считается основной.</div></div>
+      <div class="hint">Можно выбрать несколько, байк появится в каждой. Первая выбранная считается основной.</div></div>
     <div class="row2">
       <div class="field"><label>Цена за день, ฿ *</label><input class="input" id="price" type="number" inputmode="numeric" value="${esc(p.price)}"></div>
       <div class="field"><label>Депозит, ฿</label><input class="input" id="deposit" type="number" inputmode="numeric" value="${esc(p.deposit || '')}"></div>
@@ -207,13 +216,9 @@ async function viewProductForm(id, params) {
     </div>
     <div class="hint" style="margin-top:-6px">Цены за базовый стиль Stock. Wrap +20%, Full Custom +40% считаются сами.</div>
     <input type="hidden" id="old" value="">
-    <div class="field" hidden><label>Размеры</label><input class="input" id="sizes" value="${esc(p.sizes.join(', '))}" placeholder="37,5, 38, 38,5  или  S, M, L">
-      <div class="hint">Через запятую, пробел или «/». Половинки пишите как 37,5 или 37.5. Оставьте пустым, если размер не нужен.</div>
-      <div class="sizes" id="sizeChips"></div>
-      <div class="hint" id="sizeHint"></div></div>
     <div class="field"><label>Характеристики</label><div id="specs"></div>
       <button class="btn light sm" id="addSpec" type="button">${icon('plus', 16)} Добавить</button></div>
-    <div class="field"><label>Описание</label><textarea class="textarea" id="desc" rows="4" placeholder="Материал, состояние, комплектация…">${esc(p.description)}</textarea></div>
+    <div class="field"><label>Описание</label><textarea class="textarea" id="desc" rows="4" placeholder="Состояние, что в комплекте, особенности…">${esc(p.description)}</textarea></div>
     <div class="switch-row"><span>Доступен для брони</span><label class="switch"><input type="checkbox" id="stock" ${p.in_stock ? 'checked' : ''}><span></span></label></div>
     <div class="switch-row"><span>Показывать в каталоге</span><label class="switch"><input type="checkbox" id="active" ${p.is_active ? 'checked' : ''}><span></span></label></div>
     <div class="field" style="margin-top:6px"><label>Публикация</label>
@@ -243,8 +248,8 @@ async function viewProductForm(id, params) {
   };
   const renderSpecs = () => {
     $('#specs').innerHTML = specs.map((s, i) => `<div class="spec-row">
-      <input class="input" data-sl="${i}" value="${esc(s.label)}" placeholder="Цвет">
-      <input class="input" data-sv="${i}" value="${esc(s.value)}" placeholder="Чёрный">
+      <input class="input" data-sl="${i}" value="${esc(s.label)}" placeholder="Тормоза">
+      <input class="input" data-sv="${i}" value="${esc(s.value)}" placeholder="ABS">
       <button class="icon-btn" data-sr="${i}" type="button">${icon('x', 18)}</button></div>`).join('');
     $$('[data-sl]').forEach((el) => el.addEventListener('input', () => { specs[el.dataset.sl].label = el.value; }));
     $$('[data-sv]').forEach((el) => el.addEventListener('input', () => { specs[el.dataset.sv].value = el.value; }));
@@ -276,31 +281,10 @@ async function viewProductForm(id, params) {
   $('#newCat').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addCat(); } });
   renderCats();
 
-  // sizes: each one is its own chip, tap to mark it out of stock
-  const outSizes = new Set(p.sizes_out || []);
-  const parseSizes = () => {
-    const res = [];
-    // half sizes: «37,5» or «37.5» is one size, not «37» and «5»
-    for (let part of $('#sizes').value.replace(/(\d)[.,]5(?!\d)/g, '$1\u00a75').split(/[,;/|\\]+/)) {
-      part = part.replace(/\u00a75/g, ',5').trim();
-      const bits = part.split(/\s+/);
-      for (const s of bits.length > 1 && bits.every((x) => /^\d+([.,]\d+)?$/.test(x)) ? bits : [part]) if (s && !res.includes(s)) res.push(s);
-    }
-    return res;
-  };
-  const renderSizes = () => {
-    const list = parseSizes();
-    $('#sizeChips').innerHTML = list.map((s) => `<button type="button" class="size ${outSizes.has(s) ? 'out' : 'active'}" data-sz="${esc(s)}">${esc(s)}</button>`).join('');
-    $('#sizeHint').textContent = list.length ? 'Нажмите на размер, чтобы отметить, что его нет в наличии. Зачёркнутые покупатель не сможет выбрать.' : '';
-  };
-  $('#sizes').addEventListener('input', renderSizes);
-  $('#sizeChips').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-sz]'); if (!b) return;
-    const s = b.dataset.sz;
-    outSizes.has(s) ? outSizes.delete(s) : outSizes.add(s);
-    haptic('light'); renderSizes();
-  });
-  renderSizes();
+  // brand: quick chips for the usual makes, any other can be typed
+  const markBrand = () => $$('#brandPick [data-br]').forEach((x) => x.classList.toggle('active', x.dataset.br.toLowerCase() === $('#brand').value.trim().toLowerCase()));
+  $('#brandPick').addEventListener('click', (e) => { const b = e.target.closest('[data-br]'); if (!b) return; $('#brand').value = b.dataset.br; haptic('light'); markBrand(); });
+  $('#brand').addEventListener('input', markBrand); markBrand();
   renderImgs(); renderSpecs();
   const setPub = (later) => {
     scheduled = later;
@@ -314,7 +298,7 @@ async function viewProductForm(id, params) {
   };
   const updHint = () => {
     const v = $('#pubAt').value;
-    $('#pubHint').textContent = v ? `Товар появится в каталоге ${dt(new Date(v).toISOString())} (по времени вашего телефона). До этого его видят только сотрудники.` : '';
+    $('#pubHint').textContent = v ? `Байк появится в каталоге ${dt(new Date(v).toISOString())} (по времени вашего телефона). До этого его видят только сотрудники.` : '';
   };
   $$('#pub [data-p]').forEach((b) => b.addEventListener('click', () => setPub(b.dataset.p === 'later')));
   $('#pubAt').addEventListener('input', updHint);
@@ -338,16 +322,16 @@ async function viewProductForm(id, params) {
     const body = {
       title: $('#title').value, brand: $('#brand').value, sku: $('#sku').value.trim(), category_ids: catIds,
       price: $('#price').value, old_price: null, deposit: $('#deposit').value, price_week: $('#pweek').value || null, price_month: $('#pmonth').value || null, description: $('#desc').value,
-      sizes: parseSizes(),
-      sizes_out: parseSizes().filter((s) => outSizes.has(s)),
+      sizes: [], sizes_out: [],
+      engine_cc: $('#cc').value || null, year: $('#year').value || null, style: $('#style').value.trim(), min_days: $('#minDays').value || 1,
       specs: specs.filter((s) => s.value.trim()), images,
       in_stock: $('#stock').checked, is_active: $('#active').checked, sort: $('#sort').value,
       publish_at: scheduled && $('#pubAt').value ? new Date($('#pubAt').value).toISOString() : null,
     };
-    if (!body.title.trim()) { toast('Укажите название'); return; }
+    if (!body.title.trim()) { toast('Укажите модель'); return; }
     if (scheduled && !$('#pubAt').value) { toast('Выберите дату и время публикации'); return; }
     if (scheduled && new Date(body.publish_at) <= new Date()) { toast('Время публикации уже прошло. Выберите будущее или «Сразу»'); return; }
-    if (!(Number(body.price) > 0)) { toast('Укажите цену'); return; }
+    if (!(Number(body.price) > 0)) { toast('Укажите цену за день'); return; }
     const btn = $('#save'); btn.disabled = true;
     try {
       await api(isNew ? '/admin/products' : `/admin/products/${id}`, { method: isNew ? 'POST' : 'PUT', body });
@@ -376,7 +360,7 @@ async function viewCategories() {
       <span class="muted small">${c.count}</span>
       <button class="icon-btn" data-up="${i}" ${i ? '' : 'disabled style="opacity:.3"'}>${icon('left', 18, 'style="transform:rotate(90deg)"')}</button>
       <button class="icon-btn" data-del="${c.id}">${icon('trash', 18)}</button></div>`).join('') : '<div class="empty">Категорий пока нет</div>'}</div>
-    <div class="muted small">Изменения названия сохраняются при выходе из поля. Категории без товаров не показываются покупателям. Товар можно положить в несколько категорий в его карточке.</div>`;
+    <div class="muted small">Изменения названия сохраняются при выходе из поля. Категории без байков не показываются клиентам. Байк можно положить в несколько категорий в его карточке.</div>`;
   const reload = async () => { await loadCatalog(true); viewCategories(); };
   $('#add').addEventListener('click', async () => {
     const name = $('#name').value.trim(); if (!name) return;
@@ -394,7 +378,7 @@ async function viewCategories() {
     reload();
   }));
   $$('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-    if (!(await confirmDialog('Удалить категорию? Товары останутся, но без категории.'))) return;
+    if (!(await confirmDialog('Удалить категорию? Байки останутся, но без категории.'))) return;
     await api(`/admin/categories/${b.dataset.del}`, { method: 'DELETE' }); reload();
   }));
 }
@@ -486,7 +470,7 @@ const ACT = {
   look: ['hanger', 'собрал(а) лук'],
   review: ['star', 'оставил(а) отзыв'],
   comment: ['chat', 'прокомментировал(а)'],
-  share: ['send', 'переслал(а) товар'],
+  share: ['send', 'переслал(а) байк'],
 };
 const ACT_FILTERS = [['', 'Все'], ['likes', 'Лайки'], ['review', 'Отзывы'], ['comment', 'Комментарии'], ['cart_add', 'Корзина'], ['order', 'Заказы'], ['view', 'Просмотры'], ['join', 'Новые']];
 // Small mark on a customer's avatar: where they use the shop from
@@ -503,7 +487,7 @@ async function viewActivity(params) {
   let next = 0;
   app.innerHTML = `${topbar('Управление', '#/admin')}<h1>Действия</h1>
     <div class="act-today" id="today"></div>
-    <div class="search">${icon('search', 18)}<input id="q" type="search" placeholder="Имя, @username, ID или товар"></div>
+    <div class="search">${icon('search', 18)}<input id="q" type="search" placeholder="Имя, @username, ID или байк"></div>
     <div class="chips" id="af">${ACT_FILTERS.map(([k, t]) => `<button class="chip ${k === type ? 'active' : ''}" data-t="${k}">${t}</button>`).join('')}</div>
     <div id="who"></div>
     <div id="list"><div class="muted">Загрузка…</div></div>
@@ -535,13 +519,13 @@ async function viewActivity(params) {
     const r = await api('/admin/activity?' + qs);
     next = r.items.length === 50 ? r.next : 0;
     const t = r.today || {};
-    $('#today').innerHTML = [['join', 'новых'], ['view', 'просмотров'], ['fav_add', 'лайков'], ['cart_add', 'в корзину'], ['order', 'заказов']]
+    $('#today').innerHTML = [['join', 'новых'], ['view', 'просмотров'], ['fav_add', 'лайков'], ['order', 'броней']]
       .map(([k, l]) => `<div><b>${t[k] || 0}</b><span>${l}</span></div>`).join('') + '<small>сегодня</small>';
     $('#who').innerHTML = userId ? `<div class="act-who"><span>Действия: <b>${esc(userName || 'ID ' + userId)}</b></span><button id="whoX">${icon('x', 16)}</button></div>` : '';
     $('#whoX')?.addEventListener('click', () => { userId = 0; userName = ''; load(); });
     const html = r.items.map(row).join('');
     if (append) $('#list').insertAdjacentHTML('beforeend', html);
-    else $('#list').innerHTML = html || `<div class="empty">${icon('pulse', 44)}<div class="tt">Пока тихо</div>Здесь появятся лайки, просмотры, корзины и заказы покупателей</div>`;
+    else $('#list').innerHTML = html || `<div class="empty">${icon('pulse', 44)}<div class="tt">Пока тихо</div>Здесь появятся лайки, просмотры и брони клиентов</div>`;
     $('#more').innerHTML = next ? '<button class="btn light" id="moreBtn">Показать ещё</button>' : '';
     $('#moreBtn')?.addEventListener('click', () => load(true));
   };

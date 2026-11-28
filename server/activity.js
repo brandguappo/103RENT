@@ -78,7 +78,7 @@ function feed({ type = '', userId = 0, before = 0, q = '', limit = 50 } = {}) {
     return {
       id: r.id, type: r.type, created_at: r.created_at, meta,
       user: { id: r.user_id, platform: r.user_id < 0 ? 'vk' : 'tg', name: [r.first_name, r.last_name].filter(Boolean).join(' ') || 'Без имени', username: r.username || '', photo_url: r.photo_url || '' },
-      product: r.product_id ? { id: r.product_id, title: r.product_title || 'Удалённый товар', image, price: r.product_price } : null,
+      product: r.product_id ? { id: r.product_id, title: r.product_title || 'Удалённый байк', image, price: r.product_price } : null,
     };
   });
   const today = Object.fromEntries(db.prepare(`SELECT type, COUNT(*) AS n FROM activity

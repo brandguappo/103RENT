@@ -163,6 +163,7 @@ async function viewBook(id) {
     $$('#ex [data-x]').forEach((x) => x.classList.toggle('active', b.extras.has(x.dataset.x)));
     $$('#pay [data-p]').forEach((x) => x.classList.toggle('active', x.dataset.p === b.payment));
     if (!n) { $('#sum').innerHTML = '<div class="muted small">Выбери даты, и здесь появится итог</div>'; $('#send').disabled = true; return; }
+    if (n < (p.min_days || 1)) { $('#sum').innerHTML = `<div class="muted small">${esc(p.title)} сдаётся минимум на ${p.min_days} ${plural(p.min_days, 'день', 'дня', 'дней')}. Выбери дату возврата позже.</div>`; $('#send').disabled = true; return; }
     const q = quote(p, n, b.pkg, b.delivery, rent);
     $('#sum').innerHTML = `
       <div class="kv"><span>Аренда ${esc(q.pkg.name)}, ${n} × ${money(q.per_day)}</span><span>${money(q.rent)}</span></div>

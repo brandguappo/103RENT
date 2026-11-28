@@ -60,6 +60,10 @@ function productOut(p) {
     price_week: p.price_week || null,
     price_month: p.price_month || null,
     deposit: p.deposit || 0,
+    engine_cc: p.engine_cc || null,
+    year: p.year || null,
+    style: p.style || '',
+    min_days: Math.max(1, p.min_days || 1),
     images: jsonArr(p.images),
     in_stock: !!p.in_stock,
     is_active: !!p.is_active,
@@ -93,6 +97,10 @@ function productIn(b) {
     price_week: b.price_week ? Math.max(0, toInt(b.price_week)) : null,
     price_month: b.price_month ? Math.max(0, toInt(b.price_month)) : null,
     deposit: Math.max(0, toInt(b.deposit)),
+    engine_cc: b.engine_cc ? Math.min(2000, Math.max(0, toInt(b.engine_cc))) || null : null,
+    year: b.year ? Math.min(2100, Math.max(1950, toInt(b.year))) : null,
+    style: str(b.style, 200),
+    min_days: Math.min(180, Math.max(1, toInt(b.min_days) || 1)),
     description: str(b.description, 5000),
     specs: JSON.stringify(jsonArr(b.specs).map((s) => ({ label: str(s.label, 60), value: str(s.value, 200) })).filter((s) => s.value)),
     sizes: JSON.stringify(splitSizes(jsonArr(b.sizes))),
@@ -116,13 +124,13 @@ app.get('/api/catalog', (req, res) => {
   const likes = act.likeCounts();
   const rating = reviews.ratings();
   const products = db.prepare(`SELECT * FROM products WHERE ${LIVE} ORDER BY sort, id DESC`).all({ now: nowIso() })
-    .map(productOut).map((p) => ({ ...p, likes: likes[p.id] || 0, rating: rating[p.id] || null }));
+    .map(productOut).map((p) => ({ ...p, sku: '', likes: likes[p.id] || 0, rating: rating[p.id] || null })); // sku is the plate: staff only
   res.json({ categories, products, settings: publicSettings() });
 });
 app.get('/api/products/:id', (req, res) => {
   const p = db.prepare(`SELECT * FROM products WHERE id = :id AND ${LIVE}`).get({ id: toInt(req.params.id), now: nowIso() });
-  if (!p) return res.status(404).json({ error: 'Товар не найден' });
-  res.json({ ...productOut(p), likes: act.likesOf(p.id), rating: reviews.ratings()[p.id] || null });
+  if (!p) return res.status(404).json({ error: 'Байк не найден' });
+  res.json({ ...productOut(p), sku: '', likes: act.likesOf(p.id), rating: reviews.ratings()[p.id] || null });
 });
 function publicSettings() {
   const s = getSettings();
@@ -173,7 +181,7 @@ app.get('/api/favs', (req, res) => res.json(act.favIds(req.user.id)));
 app.post('/api/favs/sync', (req, res) => res.json(act.syncFavs(req.user.id, jsonArr(req.body?.ids).map(Number))));
 app.put('/api/favs/:id', (req, res) => {
   const id = toInt(req.params.id);
-  if (!db.prepare('SELECT 1 FROM products WHERE id = ?').get(id)) return res.status(404).json({ error: 'Товар не найден' });
+  if (!db.prepare('SELECT 1 FROM products WHERE id = ?').get(id)) return res.status(404).json({ error: 'Байк не найден' });
   res.json(act.setFav(req.user.id, id, req.body?.on !== false));
 });
 app.post('/api/activity', (req, res) => {
@@ -262,14 +270,14 @@ app.get('/api/admin/products', can('products'), (req, res) => {
 });
 app.get('/api/admin/products/:id', can('products'), (req, res) => {
   const p = db.prepare('SELECT * FROM products WHERE id = ?').get(toInt(req.params.id));
-  if (!p) return res.status(404).json({ error: 'Товар не найден' });
+  if (!p) return res.status(404).json({ error: 'Байк не найден' });
   res.json(productOut(p));
 });
 app.post('/api/admin/products', can('products'), (req, res) => {
   const p = productIn(req.body || {});
   if (!p.title) return res.status(400).json({ error: 'Укажите название' });
-  const r = db.prepare(`INSERT INTO products (title, brand, sku, category_id, category_ids, price, old_price, description, specs, sizes, sizes_out, images, in_stock, is_active, sort, publish_at, price_week, price_month, deposit)
-    VALUES (:title, :brand, :sku, :category_id, :category_ids, :price, :old_price, :description, :specs, :sizes, :sizes_out, :images, :in_stock, :is_active, :sort, :publish_at, :price_week, :price_month, :deposit)`).run(p);
+  const r = db.prepare(`INSERT INTO products (title, brand, sku, category_id, category_ids, price, old_price, description, specs, sizes, sizes_out, images, in_stock, is_active, sort, publish_at, price_week, price_month, deposit, engine_cc, year, style, min_days)
+    VALUES (:title, :brand, :sku, :category_id, :category_ids, :price, :old_price, :description, :specs, :sizes, :sizes_out, :images, :in_stock, :is_active, :sort, :publish_at, :price_week, :price_month, :deposit, :engine_cc, :year, :style, :min_days)`).run(p);
   res.json(productOut(db.prepare('SELECT * FROM products WHERE id = ?').get(r.lastInsertRowid)));
 });
 app.put('/api/admin/products/:id', can('products'), (req, res) => {
@@ -278,8 +286,8 @@ app.put('/api/admin/products/:id', can('products'), (req, res) => {
   const id = toInt(req.params.id);
   const r = db.prepare(`UPDATE products SET title=:title, brand=:brand, sku=:sku, category_id=:category_id, category_ids=:category_ids, price=:price, old_price=:old_price,
     description=:description, specs=:specs, sizes=:sizes, sizes_out=:sizes_out, images=:images, in_stock=:in_stock, is_active=:is_active, sort=:sort, publish_at=:publish_at,
-    price_week=:price_week, price_month=:price_month, deposit=:deposit, updated_at=datetime('now') WHERE id=:id`).run({ ...p, id });
-  if (!r.changes) return res.status(404).json({ error: 'Товар не найден' });
+    price_week=:price_week, price_month=:price_month, deposit=:deposit, engine_cc=:engine_cc, year=:year, style=:style, min_days=:min_days, updated_at=datetime('now') WHERE id=:id`).run({ ...p, id });
+  if (!r.changes) return res.status(404).json({ error: 'Байк не найден' });
   res.json(productOut(db.prepare('SELECT * FROM products WHERE id = ?').get(id)));
 });
 app.delete('/api/admin/products/:id', can('products'), (req, res) => {

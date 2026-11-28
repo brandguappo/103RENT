@@ -208,7 +208,7 @@ async function viewReviewForm(id, params) {
       <div class="rv-pick" id="rate">${[1, 2, 3, 4, 5].map((i) => `<button type="button" data-r="${i}" aria-label="${i}">${icon('star', 38, 'fill="currentColor" stroke-width="1"')}</button>`).join('')}</div>
       <div class="hint" id="rateW"></div></div>
     <div class="field"><label>Отзыв</label>
-      <textarea class="textarea" id="text" rows="5" maxlength="3000" placeholder="Как сидит, качество, размер, доставка — всё, что поможет другим с выбором">${esc(editing?.text || '')}</textarea></div>
+      <textarea class="textarea" id="text" rows="5" maxlength="3000" placeholder="Как ехал байк, состояние, плёнка, доставка — всё, что поможет другим с выбором">${esc(editing?.text || '')}</textarea></div>
     <div class="field"><label>Фото <span class="muted small">до 4</span></label><div class="rv-up" id="photos"></div>
       <input type="file" id="pfile" accept="image/*" multiple hidden></div>
     <div class="sticky-cta"><div><button class="btn" id="send">${editing ? 'Сохранить' : 'Опубликовать'}</button></div></div>`;

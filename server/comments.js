@@ -44,7 +44,7 @@ function routes(app, { log, notifyStaff, notifyUser }) {
   app.post('/api/products/:id(\\d+)/comments', (req, res) => {
     const pid = toInt(req.params.id);
     const p = db.prepare('SELECT id, title FROM products WHERE id = ?').get(pid);
-    if (!p) return fail(res, 404, 'Товар не найден');
+    if (!p) return fail(res, 404, 'Байк не найден');
     const text = String(req.body?.text ?? '').trim().slice(0, 1000);
     if (!text) return fail(res, 400, 'Напишите комментарий');
     if (db.prepare("SELECT COUNT(*) AS n FROM product_comments WHERE user_id = ? AND created_at > datetime('now', '-1 hour')").get(req.user.id).n >= 30) {

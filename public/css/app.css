@@ -692,3 +692,8 @@ span.act-av { display: grid; }
 .maplibregl-ctrl-attrib a { color: #aaa !important; }
 .maplibregl-ctrl-attrib-button { filter: invert(1); }
 .far .blip-spot span, .far .blip-drop span { display: none; }
+
+/* bike passport on the product page */
+.passport { display: flex; flex-wrap: wrap; gap: 8px; margin: -2px 0 12px; }
+.passport span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+.passport svg { color: var(--accent, #8B5FCF); }
