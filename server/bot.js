@@ -1,6 +1,6 @@
 // Minimal Telegram Bot API helper: notifications, /start reply, menu button.
 const { db, getSettings } = require('./db');
-const { BOT_TOKEN, OWNER_IDS } = require('./auth');
+const { BOT_TOKEN, OWNER_IDS, OWNER_USERNAMES } = require('./auth');
 const vk = require('./vk');
 const chat = require('./chat');
 
@@ -39,6 +39,11 @@ const fmt = (n) => Number(n).toLocaleString('ru-RU').replace(/ /g, ' ');
 // Telegram chat ids are positive; negative ids are VK users (see vk.js)
 function orderRecipients() {
   const ids = new Set([...OWNER_IDS, ...vk.OWNER_VK_IDS.map(vk.toInternal)]);
+  // Owners given as @username: notify them once they have opened the app (id is known then)
+  for (const u of OWNER_USERNAMES) {
+    const row = db.prepare('SELECT id FROM users WHERE id > 0 AND lower(username) = ?').get(u);
+    if (row) ids.add(row.id);
+  }
   for (const s of db.prepare('SELECT telegram_id, permissions FROM staff WHERE telegram_id IS NOT NULL').all()) {
     if (JSON.parse(s.permissions).includes('orders')) ids.add(s.telegram_id);
   }
