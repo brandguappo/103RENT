@@ -9,6 +9,7 @@ import { photoViewer } from './viewer.js';
 import { chatRoutes, refreshChatBadge } from './chat.js';
 import { productComments } from './comments.js';
 import { audienceRoutes } from './audience.js';
+import { rentRoutes, bikeImg, priceTiers } from './rent.js';
 
 // ---------- app state ----------
 export const state = {
@@ -51,10 +52,10 @@ function renderTabbar(active) {
   const unread = state.chatUnread || 0;
   // «Чат» in the middle; the right corner is «Админ» for staff and «Отзывы» for customers (staff open reviews from the admin menu)
   const tabs = [
-    ['#/', 'grid', 'Каталог', 'catalog'],
-    ['#/fav', 'heart', 'Избранное', 'fav'],
+    ['#/', 'grid', 'Байки', 'catalog'],
+    ['#/map', 'map', 'Карта', 'map'],
     ['#/chat', 'chat', state.me?.permissions?.includes('orders') ? 'Чаты' : 'Чат', 'chat'],
-    ['#/cart', 'bag', 'Корзина', 'cart'],
+    ['#/orders', 'cal', 'Брони', 'orders'],
     ['#/profile', 'user', 'Профиль', 'profile'],
     isStaff ? ['#/admin', 'shield', 'Админ', 'admin'] : ['#/reviews', 'star', 'Отзывы', 'reviews'],
   ];
@@ -66,16 +67,18 @@ function renderTabbar(active) {
 onState(() => renderTabbar(state.tab));
 window.addEventListener('chat-unread', () => renderTabbar(state.tab));
 
+const dshort = (s) => (s ? new Date(`${s}T00:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '');
+
 // ---------- product card ----------
 function card(p) {
   const fav = store.isFav(p.id);
   return `<a class="card ${p.in_stock ? '' : 'oos'}" href="#/p/${p.id}">
-    <div class="ph">${img(p.images[0], p.title)}</div>
-    ${p.in_stock ? '' : '<span class="tag">Нет в наличии</span>'}
+    <div class="ph">${bikeImg(p)}</div>
+    ${p.in_stock ? '' : '<span class="tag">В аренде</span>'}
     <button class="fav-btn ${fav ? 'on' : ''}" data-fav="${p.id}" aria-label="В избранное">${icon('heart', 16)}<b data-likes="${p.id}">${p.likes || ''}</b></button>
     ${p.brand ? `<div class="b">${esc(p.brand)}</div>` : ''}
     <div class="t">${esc(p.title)}</div>
-    <div class="p">${money(p.price)}${p.old_price > p.price ? `<s>${money(p.old_price)}</s>` : ''}</div>
+    <div class="p"><small>от</small> ${money(p.price)}<small> / день</small></div>
     ${p.rating ? `<div class="rt">${icon('star', 12, 'fill="currentColor"')}${String(p.rating.avg).replace('.', ',')}<span>(${p.rating.count})</span></div>` : ''}
   </a>`;
 }
@@ -116,7 +119,7 @@ function allSizes(products) {
 }
 async function setSize(size) {
   state.size = size;
-  try { localStorage.setItem('m103_size', size); } catch {}
+  try { localStorage.setItem('r103_size', size); } catch {}
   if (state.me) { state.me.size = size; api('/me/size', { method: 'PUT', body: { size } }).catch(() => {}); }
 }
 function sizeBar() {
@@ -161,19 +164,27 @@ async function viewCatalog() {
   const { categories, products, settings } = await loadCatalog();
   app.innerHTML = `
     <div class="brandbar">
-      <img src="/img/logo.jpg" alt="" class="brandbar-logo">
+      <img src="/img/logo.png" alt="" class="brandbar-logo">
       <div class="wordmark">${esc(settings.shop_name).replace(' ', '<i>/</i>')}</div>
       <div class="loc">${esc(settings.location).replace(', ', '<br>')}</div>
       ${state.me?.permissions?.includes('products') ? `<button class="quick-add" id="quickAdd" aria-label="Добавить">${icon('plus', 20, 'stroke-width="2.4"')}</button>` : ''}
     </div>
-    <div class="search">${icon('search', 18)}<input id="q" type="search" placeholder="Найти модель или бренд" value="${esc(state.query)}" autocomplete="off"></div>
+    <div class="search">${icon('search', 18)}<input id="q" type="search" placeholder="Найти байк" value="${esc(state.query)}" autocomplete="off"></div>
     <div id="sizeWrap"></div>
     <div id="cats"></div>
     ${state.meError ? `<div class="note warn">${icon('x', 18)}<span>${esc(state.meError)}</span></div>` : ''}
     <div id="grid"></div>
+    <a class="map-promo" href="#/map">${icon('map', 26)}<span><b>Карта Пхукета</b><small>Точка выдачи, лучшие места для катания и твои доставки</small></span>${icon('chevron', 18)}</a>
+    <details class="terms"><summary>Условия аренды</summary><ul>
+      <li>Минимум 1 день, неделя и месяц дешевле.</li>
+      <li>Нужны международные права с категорией A, иначе страховка не действует.</li>
+      <li>Паспорт в залог не берём. Депозит наличными или переводом при получении.</li>
+      <li>Топливо: отдаём и принимаем с одинаковым уровнем.</li>
+      <li>Шлем обязателен, штраф полиции платит водитель.</li>
+      <li>Повреждения фиксируем фото при выдаче и возврате.</li></ul></details>
     <div class="store-info">
-      🌍 ${esc(settings.delivery_text)}<br>
-      🏃 ${esc(settings.pickup_text || '')}<br>
+      🛵 ${esc(settings.delivery_text)}<br>
+      📍 ${esc(settings.pickup_text || '')}<br>
       Оплата: ${esc(settings.currencies)}
       <div class="sl">${esc(settings.slogan)}</div>
     </div>`;
@@ -192,21 +203,21 @@ async function viewCatalog() {
     }).filter((t) => t.all.length);
     $('#cats').innerHTML = !q && tiles.length ? `<div class="sec-h">Категории</div><div class="cat-grid">${tiles.map((t) => `
       <a class="cat-tile ${t.fit.length ? '' : 'none'}" href="#/c/${t.c.id}">
-        <div class="ph">${img(t.cover, t.c.name)}</div>
+        <div class="ph">${t.cover ? img(t.cover, t.c.name) : bikeImg(t.all[0])}</div>
         <div class="nm">${esc(t.c.name)}</div>
-        <div class="ct">${t.fit.length} ${state.size ? `в размере ${esc(state.size)}` : plural(t.fit.length, 'товар', 'товара', 'товаров')}</div>
+        <div class="ct">${t.fit.length} ${state.size ? `в размере ${esc(state.size)}` : plural(t.fit.length, 'байк', 'байка', 'байков')}</div>
       </a>`).join('')}</div>` : '';
     const grid = $('#grid');
     const canEdit = state.me?.permissions?.includes('products');
-    const head = q ? '' : `<div class="sec-h">${state.size ? `Все в размере ${esc(state.size)}` : 'Все товары'} <span class="muted">${list.length}</span></div>`;
+    const head = q ? '' : `<div class="sec-h">Все байки <span class="muted">${list.length}</span></div>`;
     grid.innerHTML = list.length
       ? `${head}<div class="grid">${list.map(card).join('')}</div>`
       : products.length && state.size && !q
         ? `<div class="empty">${icon('filter', 44)}<div class="tt">В размере ${esc(state.size)} пока ничего</div>Загляните позже или напишите нам, подберём под заказ<br><button class="btn sm" id="sizeAll">Показать все размеры</button></div>`
       : !products.length
-        ? `<div class="empty">${icon('bag', 44)}<div class="tt">Каталог скоро пополнится</div>${canEdit
-            ? `Добавьте первые товары в админке<br><a class="btn sm" href="#/admin/products/new">Добавить товар</a>`
-            : `Загляните чуть позже или напишите нам в ${inVK ? 'сообщество' : 'Telegram'}`}</div>`
+        ? `<div class="empty">${icon('bag', 44)}<div class="tt">Скоро открытие</div>${canEdit
+            ? `Добавьте первые байки в админке<br><a class="btn sm" href="#/admin/products/new">Добавить байк</a>`
+            : `Оставь заявку в чате, и мы забронируем байк за тобой первым`}</div>`
         : `<div class="empty">${icon('search', 44)}<div class="tt">Ничего не нашлось</div>Попробуйте изменить запрос или категорию</div>`;
     bindFavs(grid);
     $('#sizeAll')?.addEventListener('click', () => { setSize(''); renderGrid(); });
@@ -294,7 +305,7 @@ async function viewProduct(id) {
   let p = productById(id);
   if (!p) {
     try { p = await api(`/products/${id}`); } catch {
-      app.innerHTML = `${topbar()}<div class="empty"><div class="tt">Товар не найден</div>Возможно, он уже продан<br><a class="btn sm" href="#/">В каталог</a></div>`;
+      app.innerHTML = `${topbar()}<div class="empty"><div class="tt">Байк не найден</div>Возможно, его убрали из парка<br><a class="btn sm" href="#/">К байкам</a></div>`;
       return;
     }
   }
@@ -309,7 +320,7 @@ async function viewProduct(id) {
     ${topbar(cat ? cat.name : '', '#/', state.me?.permissions?.includes('products')
       ? `<a class="btn light sm" href="#/admin/products/${p.id}?from=catalog">${icon('settings', 16)} Изменить</a>` : '')}
     <div class="gallery">
-      <div class="track" id="track">${imgs.map((s) => `<div>${img(s, p.title)}</div>`).join('')}</div>
+      <div class="track" id="track">${p.images.length ? imgs.map((s) => `<div>${img(s, p.title)}</div>`).join('') : `<div>${bikeImg(p)}</div>`}</div>
       ${p.images.length ? `<span class="zoom-ic">${icon('zoom', 17)}</span>` : ''}
       <button class="fav-btn ${store.isFav(p.id) ? 'on' : ''}" data-fav="${p.id}">${icon('heart', 20)}<b data-likes="${p.id}">${p.likes || ''}</b></button>
     </div>
@@ -320,22 +331,24 @@ async function viewProduct(id) {
     <div class="pp-likes">${icon('heart', 15)} <span data-likes="${p.id}" data-zero="0">${p.likes || 0}</span> ${'<span class="muted">в избранном</span>'}
       <button class="pp-share" id="share" type="button">${icon('send', 15)} Переслать</button>
       ${p.rating ? `<a class="pp-rt" href="#pp-reviews">${stars(p.rating.avg, 14)}<b>${String(p.rating.avg).replace('.', ',')}</b><span class="muted">${p.rating.count} ${p.rating.count % 10 === 1 && p.rating.count % 100 !== 11 ? 'отзыв' : [2, 3, 4].includes(p.rating.count % 10) && ![12, 13, 14].includes(p.rating.count % 100) ? 'отзыва' : 'отзывов'}</span></a>` : ''}</div>
-    <div class="pp-row"><div class="price-pill">${money(p.price)}${p.old_price > p.price ? `<s>${money(p.old_price)}</s>` : ''}</div></div>
+    ${priceTiers(p)}
+    <div class="info-row">${icon('shield', 20)}<span>Депозит ${money(p.deposit || 0)}, вернём при сдаче байка</span></div>
     ${p.specs.length ? `<div class="specs">${p.specs.map((s) => `<div class="spec">${icon('info', 18)}<div>${s.label ? `<span class="l">${esc(s.label)}:</span> ` : ''}${esc(s.value)}</div></div>`).join('')}</div>` : ''}
     ${p.sizes.length ? `<h2 style="font-size:17px;margin:16px 0 6px">Размер</h2><div class="sizes">${p.sizes.map((s) => out.has(s)
       ? `<button class="size out" disabled aria-disabled="true" title="Нет в наличии">${esc(s)}</button>`
       : `<button class="size ${s === size ? 'active' : ''}" data-size="${esc(s)}">${esc(s)}</button>`).join('')}</div>
       ${out.size ? '<div class="muted small">Зачёркнутых размеров сейчас нет в наличии</div>' : ''}` : ''}
     <div class="divider" style="margin-top:14px"></div>
-    <div class="info-row">${icon('truck', 20)}<span>${esc(settings.delivery_text)} или самовывоз на Юго-Западе</span></div>
+    <div class="info-row">${icon('truck', 20)}<span>${esc(settings.delivery_text)}: ${money(settings.rent.delivery_price)}, бесплатно от ${settings.rent.free_delivery_days} дней</span></div>
+    <div class="info-row">${icon('palette', 20)}<span>Стили: ${settings.rent.packages.map((x) => esc(x.name)).join(', ')}. Выберешь при бронировании</span></div>
     <div class="info-row">${icon('card', 20)}<span>Оплата: ${esc(settings.currencies)}</span></div>
     ${p.description ? `<div class="divider"></div><div class="desc" style="margin-top:10px">${esc(p.description)}</div>` : ''}
     <div id="pp-reviews"></div>
     <div id="pp-comments"></div>
     <div class="sticky-cta"><div>
       ${!soldOut
-        ? `<button class="btn" id="add">${icon('bag', 20)} В корзину</button>`
-        : '<button class="btn" disabled>Нет в наличии</button>'}
+        ? `<a class="btn" href="#/book/${p.id}">${icon('cal', 20)} Выбрать даты</a>`
+        : '<button class="btn" disabled>Сейчас в аренде</button>'}
     </div></div>`;
 
   bindFavs(app);
@@ -402,145 +415,19 @@ async function viewFavorites() {
   bindFavs(app, () => setTimeout(viewFavorites, 150));
 }
 
-async function viewCart() {
-  state.tab = 'cart';
-  const { products } = await loadCatalog();
-  const rows = store.cart.map((c, idx) => ({ ...c, idx, p: products.find((p) => p.id === c.product_id) })).filter((r) => r.p);
-  const total = rows.reduce((s, r) => s + r.p.price * r.qty, 0);
-  const hasOos = rows.some((r) => !r.p.in_stock);
-  app.innerHTML = `<div style="height:14px"></div><h1>Корзина</h1>
-    ${rows.length ? `
-      ${rows.map((r) => `<div class="line">
-        <a class="th" href="#/p/${r.p.id}">${img(r.p.images[0], r.p.title)}</a>
-        <div class="info">
-          <div class="t">${esc(r.p.title)}</div>
-          <div class="s">${r.size ? `Размер: ${esc(r.size)}` : esc(r.p.brand)}${r.p.in_stock && !(r.p.sizes_out || []).includes(r.size) ? '' : ' · <b style="color:var(--danger)">нет в наличии</b>'}</div>
-          <div class="qty"><button data-q="${r.idx}" data-d="-1">−</button><span>${r.qty}</span><button data-q="${r.idx}" data-d="1">+</button></div>
-        </div>
-        <div class="pr">${money(r.p.price * r.qty)}</div>
-      </div>`).join('')}
-      <div class="total"><span>Товары:</span><b>${money(total)}</b></div>
-      <div class="muted small">Стоимость доставки менеджер рассчитает после оформления</div>
-      <div class="sticky-cta"><div><button class="btn" id="go" ${hasOos ? 'disabled' : ''}>${hasOos ? 'Уберите товары не в наличии' : 'Оформить заказ'}</button></div></div>`
-      : `<div class="empty">${icon('bag', 48)}<div class="tt">Корзина пуста</div>Добавьте товары из каталога<br><a class="btn sm" href="#/">Перейти в каталог</a></div>`}`;
-  $$('[data-q]').forEach((b) => b.addEventListener('click', () => {
-    const r = store.cart[Number(b.dataset.q)];
-    store.setQty(Number(b.dataset.q), r.qty + Number(b.dataset.d));
-    haptic('light');
-    viewCart();
-  }));
-  $('#go')?.addEventListener('click', () => go('#/checkout'));
-}
-
-async function viewCheckout() {
-  state.tab = 'cart';
-  const { products, settings } = await loadCatalog();
-  const rows = store.cart.map((c) => ({ ...c, p: products.find((p) => p.id === c.product_id) })).filter((r) => r.p);
-  if (!rows.length) return go('#/cart');
-  const total = rows.reduce((s, r) => s + r.p.price * r.qty, 0);
-  const d = store.details;
-  const tgUser = tg?.initDataUnsafe?.user;
-  const name = d.name || [tgUser?.first_name, tgUser?.last_name].filter(Boolean).join(' ');
-  let currency = ['RUB', 'USD', 'USDT'].includes(d.currency) ? d.currency : 'RUB';
-  let delivery = d.delivery === 'world' ? 'world' : 'pickup';
-  app.innerHTML = `${topbar('', '#/cart')}
-    <h1>Оформление</h1>
-    ${rows.map((r) => `<div class="line">
-      <div class="th">${img(r.p.images[0], r.p.title)}</div>
-      <div class="info"><div class="t">${esc(r.p.title)}</div><div class="s">${r.qty} шт.${r.size ? ` · ${esc(r.size)}` : ''}</div></div>
-      <div class="pr">${money(r.p.price * r.qty)}</div></div>`).join('')}
-    <form id="f" novalidate style="margin-top:16px">
-      <div class="field"><label>Как получить</label>
-        <div class="opts" id="dlv">
-          <button type="button" class="opt" data-d="pickup"><span class="r"></span><b>Самовывоз, Юго-Запад</b><small>${esc((settings.pickup_text || 'Ленинский проспект, СПб').replace(/^Самовывоз:\s*/, ''))}. Точное место и время пришлёт менеджер</small></button>
-          <button type="button" class="opt" data-d="world"><span class="r"></span><b>Доставка по миру</b><small>СДЭК, почта или курьер. Стоимость посчитаем после заявки</small></button>
-        </div></div>
-      <div class="field"><label>Имя</label><input class="input" name="name" placeholder="Введите имя" value="${esc(name)}" autocomplete="name"></div>
-      <div class="field"><label>Телефон</label><input class="input" name="phone" type="tel" placeholder="+7 (___) ___-__-__" value="${esc(d.phone || '')}" autocomplete="tel"></div>
-      <div class="field" id="addrField"><label>Адрес доставки</label><textarea class="textarea" name="address" rows="2" placeholder="Страна, город, улица, дом, индекс" style="min-height:64px">${esc(d.address || '')}</textarea></div>
-      <div class="field"><label>Удобная валюта оплаты</label>
-        <div class="seg" id="cur">${['RUB', 'USD', 'USDT'].map((c) => `<button type="button" data-c="${c}" class="${c === currency ? 'active' : ''}">${c}</button>`).join('')}</div>
-        <div class="hint">Оплата после согласования с менеджером</div></div>
-      <div class="field"><label>Комментарий <span class="muted small">(необязательно)</span></label><textarea class="textarea" name="comment" rows="2" placeholder="Пожелания к заказу"></textarea></div>
-    </form>
-    <div id="perks"></div>
-    <div class="total"><span>Итого:</span><b id="grand">${money(total)}</b></div>
-    <div class="sticky-cta"><div><button class="btn" id="send">${icon('send', 19)} Отправить заявку</button></div></div>`;
-
-  const setDelivery = (v) => {
-    delivery = v;
-    $$('#dlv [data-d]').forEach((x) => x.classList.toggle('active', x.dataset.d === v));
-    $('#addrField').hidden = v === 'pickup';
-  };
-  setDelivery(delivery);
-  // referral perks: personal discount and points
-  let usePoints = false;
-  let prof = null;
-  const renderPerks = () => {
-    if (!prof) return;
-    const disc = Math.round(total * prof.discount_pct / 100);
-    const after = total - disc;
-    const pts = usePoints ? Math.min(prof.balance, after) : 0;
-    $('#perks').innerHTML = `
-      ${disc || prof.balance ? `<div class="kv"><span>Товары</span><span>${money(total)}</span></div>` : ''}
-      ${disc ? `<div class="kv"><span>Ваша скидка ${prof.discount_pct}%</span><span style="color:var(--ok)">−${money(disc)}</span></div>` : ''}
-      ${prof.balance ? `<div class="switch-row"><span>Списать баллы<br><small class="muted">Доступно ${prof.balance}, 1 балл = 1 ₽</small></span>
-        <label class="switch"><input type="checkbox" id="usePts" ${usePoints ? 'checked' : ''}><span></span></label></div>` : ''}
-      ${pts ? `<div class="kv"><span>Баллами</span><span style="color:var(--ok)">−${money(pts)}</span></div>` : ''}`;
-    $('#grand').textContent = money(after - pts);
-    $('#usePts')?.addEventListener('change', (e) => { usePoints = e.target.checked; renderPerks(); });
-  };
-  api('/profile').then((p) => { prof = p; renderPerks(); }).catch(() => {});
-  $$('#dlv [data-d]').forEach((b) => b.addEventListener('click', () => setDelivery(b.dataset.d)));
-  $$('#cur [data-c]').forEach((b) => b.addEventListener('click', () => {
-    currency = b.dataset.c;
-    $$('#cur [data-c]').forEach((x) => x.classList.toggle('active', x === b));
-  }));
-  const f = $('#f');
-  $('#send').addEventListener('click', async () => {
-    const v = Object.fromEntries(new FormData(f));
-    let bad = false;
-    for (const k of delivery === 'pickup' ? ['name', 'phone'] : ['name', 'phone', 'address']) {
-      const el = f.elements[k];
-      const ok = k === 'phone' ? v.phone.replace(/\D/g, '').length >= 7 : v[k].trim().length > 1;
-      el.classList.toggle('err', !ok);
-      if (!ok) bad = true;
-    }
-    if (bad) { toast(delivery === 'pickup' ? 'Заполните имя и телефон' : 'Заполните имя, телефон и адрес'); haptic('error'); return; }
-    const btn = $('#send');
-    btn.disabled = true; btn.textContent = 'Отправляем…';
-    try {
-      store.saveDetails({ name: v.name, phone: v.phone, address: v.address, currency, delivery });
-      const order = await api('/orders', {
-        method: 'POST',
-        body: { ...v, currency, delivery, use_points: usePoints, items: store.cart.map((c) => ({ product_id: c.product_id, qty: c.qty, size: c.size })) },
-      });
-      store.clearCart();
-      haptic('success');
-      state.lastOrder = order;
-      // VK: order updates come from the community, which needs the buyer's permission once
-      if (inVK) await vkAllowMessages();
-      go(`#/orders/${order.id}?new=1`);
-    } catch (e) {
-      toast(e.message); haptic('error');
-      btn.disabled = false; btn.innerHTML = `${icon('send', 19)} Отправить заявку`;
-    }
-  });
-}
-
 async function viewOrders() {
-  state.tab = 'profile';
-  app.innerHTML = `${topbar('Профиль', '#/profile')}<h1>Мои заказы</h1>`;
+  state.tab = 'orders';
+  app.innerHTML = `<div style="height:14px"></div><h1>Мои брони</h1>`;
   app.insertAdjacentHTML('beforeend', '<div id="list" class="muted">Загрузка…</div>');
   let orders;
   try { orders = await api('/orders'); } catch (e) { $('#list').innerHTML = `<div class="empty">${esc(e.message)}</div>${diagLine()}`; return; }
   $('#list').outerHTML = orders.length
     ? `<div>${orders.map((o) => `<a class="order-card" href="#/orders/${o.id}">
-        <div class="row"><span class="n">Заказ №${o.id}</span><span class="badge ${o.status}">${STATUS[o.status]?.badge || o.status}</span></div>
+        <div class="row"><span class="n">Бронь №${o.id}</span><span class="badge ${o.status}">${STATUS[o.status]?.badge || o.status}</span></div>
         <div class="row muted small" style="margin-top:4px"><span>${dt(o.created_at)}</span><span style="font-family:var(--serif);font-size:15px;color:var(--text)">${money(o.total)}</span></div>
-        <div class="thumbs">${o.items.slice(0, 5).map((i) => `<div>${img(i.image)}</div>`).join('')}</div>
+        <div class="muted small" style="margin-top:6px">${esc(o.items[0]?.brand || '')} ${esc(o.items[0]?.title || '')} · ${esc(o.items[0]?.size || '')} · ${o.date_from ? `${dshort(o.date_from)} → ${dshort(o.date_to)}` : ''}</div>
       </a>`).join('')}</div>`
-    : `<div class="empty">${icon('receipt', 48)}<div class="tt">Заказов пока нет</div>Здесь появятся ваши заказы и их статусы<br><a class="btn sm" href="#/">Перейти в каталог</a></div>`;
+    : `<div class="empty">${icon('receipt', 48)}<div class="tt">Броней пока нет</div>Выбери байк, и здесь появится твоя бронь<br><a class="btn sm" href="#/">Выбрать байк</a></div>`;
   app.insertAdjacentHTML('beforeend', diagLine());
 }
 function diagLine() {
@@ -551,7 +438,7 @@ function diagLine() {
 }
 
 async function viewOrder(id, params) {
-  state.tab = 'profile';
+  state.tab = 'orders';
   const { settings } = await loadCatalog();
   let o = state.lastOrder?.id === Number(id) ? state.lastOrder : null;
   if (!o) {
@@ -566,9 +453,9 @@ async function viewOrder(id, params) {
   const operator = settings.operator_username;
   app.innerHTML = `${topbar('', '#/orders')}
     ${isNew ? `<div class="success"><div class="ic">${icon('check', 28)}</div>
-      <div class="h2" style="margin:0 0 4px">Заявка оформлена</div>
-      <div class="muted small">Напишите менеджеру: он подтвердит наличие,<br>${o.delivery === 'pickup' ? 'договорится о времени самовывоза' : 'рассчитает доставку'} и согласует оплату</div></div>` : ''}
-    <h1>Заказ №${o.id}</h1>
+      <div class="h2" style="margin:0 0 4px">Бронь принята 🤙</div>
+      <div class="muted small">Мы напишем тебе в течение 15 минут,<br>чтобы подтвердить время и место</div></div>` : ''}
+    <h1>Бронь №${o.id}</h1>
     <div class="status-pill">${icon(cancelled ? 'x' : 'clock', 22)}<span>${STATUS[o.status]?.badge || ''}</span></div>
     ${cancelled ? '' : `<div class="timeline">${STEPS.map((s, i) => {
       const cls = i < idx || o.status === 'delivered' ? 'done' : i === idx ? (i === 0 ? 'done' : 'current') : '';
@@ -577,19 +464,24 @@ async function viewOrder(id, params) {
         <div><div class="tt">${s.t}</div>${sub ? `<div class="sd">${esc(sub)}</div>` : ''}</div></div>`;
     }).join('')}</div>`}
     <div class="box">
-      ${o.items.map((i) => `<div class="kv"><span>${esc(i.title)}${i.size ? ` · ${esc(i.size)}` : ''} × ${i.qty}</span><span>${money(i.price * i.qty)}</span></div>`).join('')}
+      ${o.items.map((i) => `<div class="kv"><span>${esc(i.brand || '')} ${esc(i.title)} · ${esc(i.size || '')}</span><span>${money(i.price)}</span></div>
+        <div class="kv"><span>Даты</span><span>${dshort(o.date_from)} → ${dshort(o.date_to)}, ${o.days} дн.</span></div>
+        ${i.extras?.length ? `<div class="kv"><span>Допы</span><span>${esc(i.extras.join(', '))}</span></div>` : ''}`).join('')}
+      ${o.delivery_fee ? `<div class="kv"><span>Доставка</span><span>${money(o.delivery_fee)}</span></div>` : ''}
       <div class="divider"></div>
       ${o.discount_amount ? `<div class="kv"><span>Скидка ${o.discount_pct}%</span><span>−${money(o.discount_amount)}</span></div>` : ''}
       ${o.look_discount ? `<div class="kv"><span>Полный лук</span><span>−${money(o.look_discount)}</span></div>` : ''}
       ${o.points_used ? `<div class="kv"><span>Баллами</span><span>−${money(o.points_used)}</span></div>` : ''}
       <div class="kv" style="font-family:var(--serif);font-size:16px"><span style="color:var(--text)">Итого</span><span>${money(o.total)}</span></div>
-      <div class="kv"><span>Получение</span><span>${o.delivery === 'pickup' ? 'самовывоз, Юго-Запад' : 'доставка, расчёт менеджером'}</span></div>
+      <div class="kv"><span>Депозит</span><span>${money(o.deposit || 0)}, вернём при сдаче</span></div>
+      <div class="kv"><span>Получение</span><span>${o.delivery === 'pickup' ? 'самовывоз' : 'доставка'}${o.delivery_time ? `, ${esc(o.delivery_time)}` : ''}</span></div>
       <div class="kv"><span>Оплата</span><span>${esc(o.currency)}</span></div>
     </div>
     <div class="box">
       <div class="kv"><span>Имя</span><span>${esc(o.name)}</span></div>
       <div class="kv"><span>Телефон</span><span>${esc(o.phone)}</span></div>
       ${o.delivery === 'pickup' ? '' : `<div class="kv"><span>Адрес</span><span>${esc(o.address)}</span></div>`}
+      ${o.lat ? `<a class="btn light sm" href="#/map" style="width:100%;margin-top:8px">${icon('map', 18)} Точка на карте</a>` : ''}
       ${o.comment ? `<div class="kv"><span>Комментарий</span><span>${esc(o.comment)}</span></div>` : ''}
     </div>
     ${operator || (inVK && vk.groupId) ? `<div class="sticky-cta"><div><button class="btn" id="mgr">${icon('chat', 20)} Написать менеджеру</button></div></div>`
@@ -603,10 +495,9 @@ const routes = [
   [/^\/p\/(\d+)$/, viewProduct],
   [/^\/c\/(\d+)$/, viewCategory],
   [/^\/fav$/, viewFavorites],
-  [/^\/cart$/, viewCart],
-  [/^\/checkout$/, viewCheckout],
   [/^\/orders$/, viewOrders],
   [/^\/orders\/(\d+)$/, viewOrder],
+  ...rentRoutes,
   ...adminRoutes,
   ...profileRoutes,
   ...reviewRoutes,
@@ -632,7 +523,7 @@ async function route() {
       app.innerHTML = `<div class="empty"><div class="tt">Не удалось загрузить</div>${esc(e.message)}<br><button class="btn sm" onclick="location.reload()">Обновить</button></div>`;
     }
     renderTabbar(state.tab);
-    const isRoot = ['/', '/fav', '/cart', '/reviews', '/admin', '/profile', '/chat'].includes(path);
+    const isRoot = ['/', '/map', '/orders', '/reviews', '/admin', '/profile', '/chat'].includes(path);
     if (inTelegram) isRoot ? tg.BackButton.hide() : tg.BackButton.show();
     window.scrollTo(0, state.scroll[path] && isRoot ? state.scroll[path] : 0);
     prevKey = path;
@@ -679,7 +570,7 @@ async function boot() {
   startPing();
   // likes live on the server now: upload any that were saved only on this device, then use the server list
   if (state.me) api('/favs/sync', { method: 'POST', body: { ids: store.favs } }).then((ids) => store.setFavs(ids)).catch(() => {});
-  try { state.size = state.me?.size ?? localStorage.getItem('m103_size') ?? ''; } catch { state.size = state.me?.size || ''; }
+  try { state.size = state.me?.size ?? localStorage.getItem('r103_size') ?? ''; } catch { state.size = state.me?.size || ''; }
   await route();
   // keep the splash on screen briefly so the launch feels calm, not flickery
   setTimeout(() => {

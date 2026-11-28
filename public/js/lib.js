@@ -32,10 +32,10 @@ export async function vkInit() {
 export const vk = { groupId: null, appId: null };
 export async function vkAllowMessages(force = false) {
   if (!vkb || !vk.groupId) return false;
-  try { if (!force && localStorage.getItem('m103_vk_msg') === '1') return true; } catch {}
+  try { if (!force && localStorage.getItem('r103_vk_msg') === '1') return true; } catch {}
   try {
     const r = await vkb.send('VKWebAppAllowMessagesFromGroup', { group_id: Number(vk.groupId) });
-    if (r?.result) { try { localStorage.setItem('m103_vk_msg', '1'); } catch {} }
+    if (r?.result) { try { localStorage.setItem('r103_vk_msg', '1'); } catch {} }
     return !!r?.result;
   } catch { return false; }
 }
@@ -52,15 +52,15 @@ export function openLink(url) {
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const fmt = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/ /g, ' ');
-export const money = (n) => `${fmt(n)} ₽`;
+export const money = (n) => `${fmt(n)} ฿`;
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 // ---------- API ----------
 function devUser() {
   const q = new URLSearchParams(location.search).get('dev');
-  if (q) localStorage.setItem('m103_dev_user', q);
-  return localStorage.getItem('m103_dev_user') || '';
+  if (q) localStorage.setItem('r103_dev_user', q);
+  return localStorage.getItem('r103_dev_user') || '';
 }
 export async function api(path, { method = 'GET', body, form } = {}) {
   const headers = {};
@@ -94,37 +94,37 @@ export const track = (type, product_id, extra = {}) => api('/activity', { method
 const emit = () => listeners.forEach((fn) => fn());
 
 export const store = {
-  cart: load('m103_cart', []),          // [{product_id, qty, size}]
-  favs: load('m103_favs', []),          // [product_id]
-  details: load('m103_details', {}),    // {name, phone, address, currency}
+  cart: load('r103_cart', []),          // [{product_id, qty, size}]
+  favs: load('r103_favs', []),          // [product_id]
+  details: load('r103_details', {}),    // {name, phone, address, currency}
   cartCount() { return this.cart.reduce((s, i) => s + i.qty, 0); },
   addToCart(product_id, size = '', qty = 1, look = false) {
     const ex = this.cart.find((i) => i.product_id === product_id && i.size === size);
     if (ex) { ex.qty = Math.min(20, ex.qty + qty); if (look) ex.look = true; } else this.cart.push({ product_id, size, qty, ...(look ? { look: true } : {}) });
-    save('m103_cart', this.cart); emit();
+    save('r103_cart', this.cart); emit();
   },
   setQty(idx, qty) {
     if (qty <= 0) this.cart.splice(idx, 1); else this.cart[idx].qty = Math.min(20, qty);
-    save('m103_cart', this.cart); emit();
+    save('r103_cart', this.cart); emit();
   },
-  clearCart() { this.cart = []; save('m103_cart', this.cart); emit(); },
+  clearCart() { this.cart = []; save('r103_cart', this.cart); emit(); },
   pruneCart(validIds) {
     const before = this.cart.length;
     this.cart = this.cart.filter((i) => validIds.has(i.product_id));
-    if (before !== this.cart.length) { save('m103_cart', this.cart); emit(); }
+    if (before !== this.cart.length) { save('r103_cart', this.cart); emit(); }
   },
   isFav(id) { return this.favs.includes(id); },
   toggleFav(id) {
     const on = !this.isFav(id);
     this.favs = on ? [id, ...this.favs] : this.favs.filter((x) => x !== id);
-    save('m103_favs', this.favs); emit();
+    save('r103_favs', this.favs); emit();
     haptic('light');
     // likes are counted on the server; the reply has the fresh total for this product
     api(`/favs/${id}`, { method: 'PUT', body: { on } }).then((r) => likeListeners.forEach((fn) => fn(id, r.likes))).catch(() => {});
     return on;
   },
-  setFavs(ids) { this.favs = ids; save('m103_favs', ids); emit(); },
-  saveDetails(d) { this.details = { ...this.details, ...d }; save('m103_details', this.details); },
+  setFavs(ids) { this.favs = ids; save('r103_favs', ids); emit(); },
+  saveDetails(d) { this.details = { ...this.details, ...d }; save('r103_details', this.details); },
 };
 
 // ---------- UI helpers ----------
@@ -171,19 +171,19 @@ export function img(src, alt = '') {
 
 // ---------- order statuses ----------
 export const STATUS = {
-  new: { badge: 'Ожидает подтверждения', short: 'Новый' },
-  calculating: { badge: 'Рассчитываем доставку', short: 'Расчёт доставки' },
-  payment: { badge: 'Ожидает оплаты', short: 'Согласование и оплата' },
-  shipped: { badge: 'В пути', short: 'Отправлен' },
-  delivered: { badge: 'Доставлен', short: 'Доставлен' },
-  cancelled: { badge: 'Отменён', short: 'Отменён' },
+  new: { badge: 'Ожидает подтверждения', short: 'Новая' },
+  calculating: { badge: 'Подтверждена', short: 'Подтверждена' },
+  payment: { badge: 'Байк едет к тебе', short: 'Доставка' },
+  shipped: { badge: 'В аренде', short: 'В аренде' },
+  delivered: { badge: 'Завершена', short: 'Возвращён' },
+  cancelled: { badge: 'Отменена', short: 'Отменена' },
 };
 export const STEPS = [
-  { key: 'new', t: 'Заявка принята', d: '' },
-  { key: 'calculating', t: 'Доставка рассчитывается', d: 'Уточняем условия и сроки' },
-  { key: 'payment', t: 'Согласование и оплата', d: 'Свяжемся для подтверждения заказа' },
-  { key: 'shipped', t: 'Отправка', d: 'После согласования и оплаты' },
-  { key: 'delivered', t: 'Доставлено', d: 'Заказ у вас' },
+  { key: 'new', t: 'Бронь принята', d: '' },
+  { key: 'calculating', t: 'Подтверждена', d: 'Байк закреплён за тобой' },
+  { key: 'payment', t: 'Доставка или выдача', d: 'Везём байк к тебе' },
+  { key: 'shipped', t: 'В аренде', d: 'Катайся аккуратно' },
+  { key: 'delivered', t: 'Байк возвращён', d: 'Депозит вернули' },
 ];
 export const dt = (iso) => {
   if (!iso) return '';
@@ -193,21 +193,24 @@ export const dt = (iso) => {
 
 // Compose the message the customer sends to the operator
 export function orderMessage(o, settings) {
-  const lines = o.items.map((i) => `• ${i.title}${i.size ? ` (${i.size})` : ''} × ${i.qty} — ${money(i.price * i.qty)}`);
+  const i = o.items[0] || {};
+  const d = (s) => (s ? new Date(`${s}T00:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '');
   return [
-    `Здравствуйте! Мой заказ №${o.id} в ${settings.shop_name || '103 MARKET'}:`,
+    `Привет! Моя бронь №${o.id} в ${settings.shop_name || '103 RENT'}:`,
     '',
-    ...lines,
+    `${i.brand || ''} ${i.title || ''} · ${i.size || ''}`.trim(),
+    `${d(o.date_from)} → ${d(o.date_to)} (${o.days} дн.)${o.delivery_time ? `, к ${o.delivery_time}` : ''}`,
     '',
     ...(o.discount_amount ? [`Скидка ${o.discount_pct}%: −${money(o.discount_amount)}`] : []),
     ...(o.look_discount ? [`Полный лук: −${money(o.look_discount)}`] : []),
     ...(o.points_used ? [`Баллами: −${money(o.points_used)}`] : []),
-    `Итого: ${money(o.total)}`,
+    `Итого: ${money(o.total)} + депозит ${money(o.deposit || 0)}`,
     `Оплата: ${o.currency}`,
     '',
     `Имя: ${o.name}`,
     `Телефон: ${o.phone}`,
-    o.delivery === 'pickup' ? 'Получение: самовывоз, Ленинский пр., Юго-Запад' : `Доставка: ${o.address}`,
+    o.delivery === 'pickup' ? 'Получение: самовывоз' : `Доставка: ${o.address}`,
+    o.lat ? `Точка: https://maps.google.com/?q=${o.lat},${o.lng}` : '',
     o.comment ? `Комментарий: ${o.comment}` : '',
   ].filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n').trim();
 }
@@ -230,6 +233,9 @@ export async function compressImage(file, max = 1600, quality = 0.86) {
 
 // ---------- icons (stroke, 24px) ----------
 const P = {
+  map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>',
+  bike: '<circle cx="6" cy="16.5" r="3"/><circle cx="18" cy="16.5" r="3"/><path d="M6 16.5h7.5l3-7.5H19M10 9h4.5"/>',
+  cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>',
   hanger: '<path d="M12 7.5a2 2 0 1 1 2-2c0 1.2-2 1.6-2 3.2v.8M12 9.5 3.5 16a1.3 1.3 0 0 0 .8 2.3h15.4a1.3 1.3 0 0 0 .8-2.3z"/>',
   cap: '<path d="M4 15a8 8 0 0 1 16 0z"/><path d="M12 7v-1.5M20 15h2.5"/>',
   shirt: '<path d="M8.5 4 4 6.5 5.5 11 8 10v10h8V10l2.5 1L20 6.5 15.5 4a3.5 3.5 0 0 1-7 0z"/>',

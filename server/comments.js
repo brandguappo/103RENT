@@ -1,5 +1,5 @@
 // Comments under a product: questions and talk, separate from reviews (no stars, anyone can write).
-// Staff answers are marked «103 MARKET». Authors delete their own comments, staff delete any.
+// Staff answers are marked «103 RENT». Authors delete their own comments, staff delete any.
 const { db } = require('./db');
 
 db.exec(`
@@ -26,8 +26,8 @@ function list(productId, me, staff) {
     WHERE c.product_id = ? ORDER BY c.id`).all(productId);
   return rows.map((c) => ({
     id: c.id, text: c.text, created_at: c.created_at,
-    author: { id: c.user_id, name: c.is_staff ? '103 MARKET' : nameOf(c), photo_url: c.is_staff ? '' : (c.photo_url || ''), staff: !!c.is_staff },
-    reply_to: c.reply_to ? { id: c.reply_to, name: c.r_staff ? '103 MARKET' : nameOf({ first_name: c.r_first, last_name: c.r_last, username: c.r_username }) } : null,
+    author: { id: c.user_id, name: c.is_staff ? '103 RENT' : nameOf(c), photo_url: c.is_staff ? '' : (c.photo_url || ''), staff: !!c.is_staff },
+    reply_to: c.reply_to ? { id: c.reply_to, name: c.r_staff ? '103 RENT' : nameOf({ first_name: c.r_first, last_name: c.r_last, username: c.r_username }) } : null,
     mine: c.user_id === me, can_delete: c.user_id === me || staff,
   }));
 }
@@ -61,7 +61,7 @@ function routes(app, { log, notifyStaff, notifyUser }) {
       notifyStaff(`💬 Комментарий к «${p.title}»\n${nameOf(me)}: «${text.slice(0, 300)}»`, `/p/${pid}`, req.user.id);
     }
     if (parent && parent.user_id !== req.user.id) {
-      notifyUser(parent.user_id, `💬 ${staff ? '103 MARKET' : nameOf(me)} ответил(а) на ваш комментарий к «${p.title}»:\n«${text.slice(0, 200)}»`, `/p/${pid}`);
+      notifyUser(parent.user_id, `💬 ${staff ? '103 RENT' : nameOf(me)} ответил(а) на ваш комментарий к «${p.title}»:\n«${text.slice(0, 200)}»`, `/p/${pid}`);
     }
     res.json(list(pid, req.user.id, staff));
   });

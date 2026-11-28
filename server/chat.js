@@ -41,7 +41,7 @@ const nameOf = (u) => [u?.first_name, u?.last_name].filter(Boolean).join(' ') ||
 const platformOf = (id) => (vk.isVkId(id) ? 'vk' : 'tg');
 
 const msgOut = (m) => ({
-  id: m.id, from_staff: !!m.from_staff, author_name: m.from_staff ? '103 MARKET' : '', text: m.text, via: m.via, created_at: m.created_at,
+  id: m.id, from_staff: !!m.from_staff, author_name: m.from_staff ? '103 RENT' : '', text: m.text, via: m.via, created_at: m.created_at,
 });
 
 function addMessage(userId, { fromStaff, authorId, authorName = '', text, via = 'app' }) {

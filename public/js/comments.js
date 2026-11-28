@@ -39,7 +39,7 @@ export async function productComments(el, p) {
         ${c.reply_to ? `<div class="pc-to">${icon('back', 12)} ${esc(c.reply_to.name)}</div>` : ''}
         <div class="rv-c-t">${esc(c.text)}</div>
         <button class="pc-ans" data-ans="${c.id}">Ответить</button></div></div>`).join('')
-        : '<div class="muted small" style="margin:-2px 0 10px">Комментариев пока нет. Спросите про размер, наличие или посадку, ответим здесь.</div>');
+        : '<div class="muted small" style="margin:-2px 0 10px">Комментариев пока нет. Спросите про байк, даты или доставку, ответим здесь.</div>');
     $('#pcMore', el)?.addEventListener('click', () => { open = true; render(); });
     $$('[data-del]', el).forEach((b) => b.addEventListener('click', async () => {
       if (!(await confirmDialog('Удалить комментарий?'))) return;

@@ -5,9 +5,9 @@ import { photoViewer } from './viewer.js';
 const app = $('#app');
 const has = (p) => state.me?.permissions?.includes(p);
 const PERM_LABELS = {
-  products: 'Товары и категории',
-  orders: 'Обработка заказов',
-  settings: 'Настройки магазина',
+  products: 'Байки и категории',
+  orders: 'Обработка броней',
+  settings: 'Настройки',
 };
 const STATUS_FLOW = ['new', 'calculating', 'payment', 'shipped', 'delivered', 'cancelled'];
 
@@ -27,18 +27,19 @@ async function viewDashboard() {
     <h1 style="margin-bottom:4px">Управление</h1>
     <div class="muted small" style="margin-bottom:16px">${esc(u.first_name || '')} · ${state.me.role === 'owner' ? 'Владелец' : esc(state.me.title || 'Сотрудник')}</div>
     <div class="adm-tiles">
-      <div class="tile"><div class="v">${s.new_orders}</div><div class="k">Новых заказов</div></div>
+      <div class="tile"><div class="v">${s.new_orders}</div><div class="k">Новых броней</div></div>
       <div class="tile"><div class="v">${s.active_orders}</div><div class="k">В работе</div></div>
-      <div class="tile"><div class="v">${s.products}</div><div class="k">Товаров</div></div>
-      <div class="tile"><div class="v" style="font-size:20px">${money(s.month_total)}</div><div class="k">Заказы за месяц</div></div>
+      <div class="tile"><div class="v">${s.products}</div><div class="k">Байков</div></div>
+      <div class="tile"><div class="v" style="font-size:20px">${money(s.month_total)}</div><div class="k">Брони за месяц</div></div>
     </div>
     <div class="menu">
+      <a href="#/map">${icon('map')}<span class="tt">Карта<small>Активные доставки и точки на карте Пхукета</small></span>${icon('chevron', 18)}</a>
       ${has('orders') ? `<a href="#/chat">${icon('chat')}<span class="tt">Чаты<small>Сообщения покупателей из ВК и Telegram</small></span>${icon('chevron', 18)}</a>` : ''}
       <a href="#/reviews">${icon('star')}<span class="tt">Отзывы<small>Стена отзывов, модерация</small></span>${icon('chevron', 18)}</a>
       <a href="#/admin/stats">${icon('users')}<span class="tt">Статистика<small>Сколько людей, ВК или Telegram, время в приложении</small></span>${icon('chevron', 18)}</a>
-      <a href="#/admin/activity">${icon('pulse')}<span class="tt">Действия<small>Кто что лайкнул, смотрел, положил в корзину</small></span>${icon('chevron', 18)}</a>
-      ${has('orders') ? `<a href="#/admin/orders">${icon('receipt')}<span class="tt">Заказы<small>Статусы, связь с клиентами</small></span>${icon('chevron', 18)}</a>` : ''}
-      ${has('products') ? `<a href="#/admin/products">${icon('box')}<span class="tt">Товары<small>Добавление, фото, цены, наличие</small></span>${icon('chevron', 18)}</a>
+      <a href="#/admin/activity">${icon('pulse')}<span class="tt">Действия<small>Кто что лайкнул, смотрел, бронировал</small></span>${icon('chevron', 18)}</a>
+      ${has('orders') ? `<a href="#/admin/orders">${icon('receipt')}<span class="tt">Брони<small>Статусы, даты, связь с клиентами</small></span>${icon('chevron', 18)}</a>` : ''}
+      ${has('products') ? `<a href="#/admin/products">${icon('box')}<span class="tt">Байки<small>Добавление, фото, цены, депозит</small></span>${icon('chevron', 18)}</a>
         <a href="#/admin/categories">${icon('tag')}<span class="tt">Категории</span>${icon('chevron', 18)}</a>` : ''}
       ${has('orders') ? `<a href="#/admin/points">${icon('gift')}<span class="tt">Баллы клиентов<small>Обмен на деньги, начисления</small></span>${icon('chevron', 18)}</a>` : ''}
       ${state.me.role === 'owner' ? `<a href="#/admin/staff">${icon('users')}<span class="tt">Сотрудники<small>Доступы и роли</small></span>${icon('chevron', 18)}</a>` : ''}
@@ -51,7 +52,7 @@ let orderFilter = 'new';
 async function viewOrders() {
   state.tab = 'admin';
   if (!guard('orders')) return;
-  app.innerHTML = `${topbar('Управление', '#/admin')}<h1>Заказы</h1>
+  app.innerHTML = `${topbar('Управление', '#/admin')}<h1>Брони</h1>
     <div class="search">${icon('search', 18)}<input id="q" type="search" placeholder="Номер, имя, телефон, @username"></div>
     <div class="chips" id="st"></div><div id="list"></div>`;
   const load = async () => {
@@ -64,7 +65,7 @@ async function viewOrders() {
     $('#list').innerHTML = orders.length ? orders.map((o) => `<a class="order-card" href="#/admin/orders/${o.id}">
         <div class="row"><span class="n">№${o.id}</span><span class="badge ${o.status}">${STATUS[o.status].short}</span></div>
         <div class="row small" style="margin-top:6px"><span>${esc(o.name)}${o.username ? ` · @${esc(o.username)}` : ''}</span><b style="font-family:var(--serif);font-weight:800;font-size:14px">${money(o.total)}</b></div>
-        <div class="muted small">${dt(o.created_at)} · ${o.items.reduce((s, i) => s + i.qty, 0)} шт. · ${esc(o.currency)} · ${o.delivery === 'pickup' ? 'самовывоз' : 'доставка'}</div>
+        <div class="muted small">${esc(o.items[0]?.title || '')} · ${o.date_from || ''} → ${o.date_to || ''} · ${esc(o.currency)} · ${o.delivery === 'pickup' ? 'самовывоз' : 'доставка'}</div>
       </a>`).join('') : '<div class="empty">Заказов нет</div>';
   };
   let t;
@@ -76,20 +77,24 @@ async function viewOrder(id) {
   state.tab = 'admin';
   if (!guard('orders')) return;
   const o = await api(`/orders/${id}`);
-  app.innerHTML = `${topbar('Заказы', '#/admin/orders')}
-    <h1 style="margin-bottom:6px">Заказ №${o.id}</h1>
+  app.innerHTML = `${topbar('Брони', '#/admin/orders')}
+    <h1 style="margin-bottom:6px">Бронь №${o.id}</h1>
     <div class="muted small" style="margin-bottom:14px">${dt(o.created_at)}</div>
     <div class="box">
       ${o.items.map((i) => `<div class="list-item" style="padding:6px 0;border:0">
         <div class="th">${img(i.image)}</div>
-        <div class="info"><div class="t">${esc(i.title)}</div><div class="s">${i.size ? `Размер ${esc(i.size)} · ` : ''}${i.qty} × ${money(i.price)}</div></div>
-        <div style="font-family:var(--serif)">${money(i.price * i.qty)}</div></div>`).join('')}
+        <div class="info"><div class="t">${esc(i.title)}</div><div class="s">${esc(i.size || '')} · ${o.days} дн. × ${money(i.per_day || 0)}</div></div>
+        <div style="font-family:var(--serif)">${money(i.price)}</div></div>
+        <div class="kv"><span>Даты</span><span>${esc(o.date_from || '')} → ${esc(o.date_to || '')}${o.delivery_time ? `, ${esc(o.delivery_time)}` : ''}</span></div>
+        ${i.extras?.length ? `<div class="kv"><span>Допы</span><span>${esc(i.extras.join(', '))}</span></div>` : ''}`).join('')}
+      ${o.delivery_fee ? `<div class="kv"><span>Доставка</span><span>${money(o.delivery_fee)}</span></div>` : ''}
       <div class="divider"></div>
       ${o.discount_amount ? `<div class="kv"><span>Скидка ${o.discount_pct}% (рефералы)</span><span>−${money(o.discount_amount)}</span></div>` : ''}
       ${o.look_discount ? `<div class="kv"><span>Полный лук −10%</span><span>−${money(o.look_discount)}</span></div>` : ''}
       ${o.points_used ? `<div class="kv"><span>Оплачено баллами</span><span>−${money(o.points_used)}</span></div>` : ''}
       <div class="kv" style="font-family:var(--serif);font-size:16px"><span style="color:var(--text)">Итого</span><span>${money(o.total)}</span></div>
-      <div class="kv"><span>Валюта оплаты</span><span>${esc(o.currency)}</span></div>
+      <div class="kv"><span>Оплата</span><span>${esc(o.currency)}</span></div>
+      <div class="kv"><span>Депозит</span><span>${money(o.deposit || 0)}</span></div>
     </div>
     <div class="box">
       <div class="kv"><span>Имя</span><span>${esc(o.name)}</span></div>
@@ -99,6 +104,7 @@ async function viewOrder(id) {
         : `<div class="kv"><span>Telegram</span><span>${o.username ? `@${esc(o.username)}` : `ID ${o.user_id}`}</span></div>`}
       <div class="kv"><span>Получение</span><span>${o.delivery === 'pickup' ? 'Самовывоз' : 'Доставка'}</span></div>
       ${o.delivery === 'pickup' ? '' : `<div class="kv"><span>Адрес</span><span>${esc(o.address)}</span></div>`}
+      ${o.lat ? `<a class="btn light sm" href="https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}" target="_blank" style="width:100%;margin-top:8px">${icon('map', 18)} Маршрут к точке доставки</a>` : ''}
       ${o.comment ? `<div class="kv"><span>Комментарий</span><span>${esc(o.comment)}</span></div>` : ''}
       ${o.username ? `<button class="btn light sm" id="write" style="width:100%;margin-top:10px">${icon('chat', 18)} Написать клиенту</button>` : ''}
     </div>
@@ -111,10 +117,10 @@ async function viewOrder(id) {
     <h2>История</h2>
     <div class="box">${o.history.map((h) => `<div class="kv"><span>${dt(h.at)}</span><span>${STATUS[h.status]?.short || h.status}${h.by ? ` · ${esc(h.by)}` : ''}</span></div>`).join('')}</div>`;
 
-  $('#write')?.addEventListener('click', () => openOperator(o.username, `Здравствуйте, ${o.name}! Пишу по вашему заказу №${o.id} в 103 MARKET.`));
+  $('#write')?.addEventListener('click', () => openOperator(o.username, `Привет, ${o.name}! Пишу по твоей броне №${o.id} в 103 RENT.`));
   $$('#st [data-s]').forEach((b) => b.addEventListener('click', async () => {
     if (b.dataset.s === o.status) return;
-    if (b.dataset.s === 'cancelled' && !(await confirmDialog(`Отменить заказ №${o.id}?`))) return;
+    if (b.dataset.s === 'cancelled' && !(await confirmDialog(`Отменить бронь №${o.id}?`))) return;
     try {
       await api(`/admin/orders/${o.id}`, { method: 'PATCH', body: { status: b.dataset.s, notify: $('#notify').checked } });
       haptic('success'); toast('Статус обновлён');
@@ -133,8 +139,8 @@ async function viewProducts(params) {
   let filter = params?.get('f') || 'all';
   const [products, cats] = await Promise.all([api('/admin/products'), api('/admin/categories')]);
   const catName = Object.fromEntries(cats.map((c) => [c.id, c.name]));
-  app.innerHTML = `${topbar('Управление', '#/admin', `<a class="btn sm" href="#/admin/products/new">${icon('plus', 18)} Товар</a>`)}
-    <h1>Товары <span class="muted" style="font-size:18px">${products.length}</span></h1>
+  app.innerHTML = `${topbar('Управление', '#/admin', `<a class="btn sm" href="#/admin/products/new">${icon('plus', 18)} Байк</a>`)}
+    <h1>Байки <span class="muted" style="font-size:18px">${products.length}</span></h1>
     <div class="search">${icon('search', 18)}<input id="q" type="search" placeholder="Поиск по названию"></div>
     <div class="chips" id="pf">
       ${[['all', 'Все'], ['live', 'В каталоге'], ['scheduled', 'Отложенные'], ['hidden', 'Скрытые']].map(([k, t]) =>
@@ -152,7 +158,7 @@ async function viewProducts(params) {
     $('#list').innerHTML = list.length ? list.map((p) => `<a class="list-item ${p.is_active ? '' : 'off'}" href="#/admin/products/${p.id}">
       <div class="th">${img(p.images[0])}</div>
       <div class="info"><div class="t">${esc(p.title)}</div>
-      <div class="s">${p.sku ? `арт. ${esc(p.sku)} · ` : ''}${money(p.price)} · ${esc((p.category_ids?.length ? p.category_ids : p.category_id ? [p.category_id] : []).map((x) => catName[x]).filter(Boolean).join(', ') || 'Без категории')}${p.in_stock ? '' : ' · нет в наличии'}${p.is_active ? '' : ' · скрыт'}</div>
+      <div class="s">${p.sku ? `арт. ${esc(p.sku)} · ` : ''}${money(p.price)} · ${esc((p.category_ids?.length ? p.category_ids : p.category_id ? [p.category_id] : []).map((x) => catName[x]).filter(Boolean).join(', ') || 'Без категории')}${p.in_stock ? '' : ' · недоступен'}${p.is_active ? '' : ' · скрыт'}</div>
       ${p.scheduled ? `<div class="sched">${icon('clock', 13)} Выйдет ${esc(dt(p.publish_at))}</div>` : ''}</div>
       ${icon('chevron', 18)}</a>`).join('')
       : filter === 'scheduled' && !q
@@ -171,14 +177,14 @@ async function viewProductForm(id, params) {
   const backTo = fromCatalog ? (isNew ? '#/' : `#/p/${id}`) : '#/admin/products';
   const [cats, p] = await Promise.all([
     api('/admin/categories'),
-    isNew ? Promise.resolve({ title: '', brand: '', sku: '', price: '', old_price: '', description: '', specs: [], sizes: [], sizes_out: [], images: [], in_stock: true, is_active: true, sort: 0, category_id: null, category_ids: [], publish_at: null }) : api(`/admin/products/${id}`),
+    isNew ? Promise.resolve({ title: '', brand: '', sku: '', price: '', deposit: '', price_week: '', price_month: '', old_price: '', description: '', specs: [], sizes: [], sizes_out: [], images: [], in_stock: true, is_active: true, sort: 0, category_id: null, category_ids: [], publish_at: null }) : api(`/admin/products/${id}`),
   ]);
   const images = [...p.images];
   let specs = p.specs.length ? [...p.specs] : [{ label: '', value: '' }];
 
   let scheduled = !!(p.publish_at && new Date(p.publish_at) > new Date());
   app.innerHTML = `${topbar(fromCatalog ? 'Каталог' : 'Товары', backTo)}
-    <h1>${isNew ? 'Новый товар' : 'Редактирование'}</h1>
+    <h1>${isNew ? 'Новый байк' : 'Редактирование'}</h1>
     <div class="field"><label>Фотографии</label><div class="img-grid" id="imgs"></div>
       <input type="file" id="file" accept="image/*" multiple hidden>
       <div class="hint">Первое фото — обложка. До 10 фото, сжимаются автоматически.</div></div>
@@ -192,17 +198,23 @@ async function viewProductForm(id, params) {
       <div class="sheet-inline" style="padding:8px 0 0"><input class="input" id="newCat" placeholder="Новая категория" maxlength="60"><button type="button" class="btn light sm" id="newCatAdd" style="height:46px">${icon('plus', 18)}</button></div>
       <div class="hint">Можно выбрать несколько, товар появится в каждой. Первая выбранная считается основной.</div></div>
     <div class="row2">
-      <div class="field"><label>Цена, ₽ *</label><input class="input" id="price" type="number" inputmode="numeric" value="${esc(p.price)}"></div>
-      <div class="field"><label>Старая цена, ₽</label><input class="input" id="old" type="number" inputmode="numeric" value="${esc(p.old_price || '')}" placeholder="для скидки"></div>
+      <div class="field"><label>Цена за день, ฿ *</label><input class="input" id="price" type="number" inputmode="numeric" value="${esc(p.price)}"></div>
+      <div class="field"><label>Депозит, ฿</label><input class="input" id="deposit" type="number" inputmode="numeric" value="${esc(p.deposit || '')}"></div>
     </div>
-    <div class="field"><label>Размеры</label><input class="input" id="sizes" value="${esc(p.sizes.join(', '))}" placeholder="37,5, 38, 38,5  или  S, M, L">
+    <div class="row2">
+      <div class="field"><label>За неделю, ฿</label><input class="input" id="pweek" type="number" inputmode="numeric" value="${esc(p.price_week || '')}" placeholder="7 дней"></div>
+      <div class="field"><label>За месяц, ฿</label><input class="input" id="pmonth" type="number" inputmode="numeric" value="${esc(p.price_month || '')}" placeholder="30 дней"></div>
+    </div>
+    <div class="hint" style="margin-top:-6px">Цены за базовый стиль Stock. Wrap +20%, Full Custom +40% считаются сами.</div>
+    <input type="hidden" id="old" value="">
+    <div class="field" hidden><label>Размеры</label><input class="input" id="sizes" value="${esc(p.sizes.join(', '))}" placeholder="37,5, 38, 38,5  или  S, M, L">
       <div class="hint">Через запятую, пробел или «/». Половинки пишите как 37,5 или 37.5. Оставьте пустым, если размер не нужен.</div>
       <div class="sizes" id="sizeChips"></div>
       <div class="hint" id="sizeHint"></div></div>
     <div class="field"><label>Характеристики</label><div id="specs"></div>
       <button class="btn light sm" id="addSpec" type="button">${icon('plus', 16)} Добавить</button></div>
     <div class="field"><label>Описание</label><textarea class="textarea" id="desc" rows="4" placeholder="Материал, состояние, комплектация…">${esc(p.description)}</textarea></div>
-    <div class="switch-row"><span>В наличии</span><label class="switch"><input type="checkbox" id="stock" ${p.in_stock ? 'checked' : ''}><span></span></label></div>
+    <div class="switch-row"><span>Доступен для брони</span><label class="switch"><input type="checkbox" id="stock" ${p.in_stock ? 'checked' : ''}><span></span></label></div>
     <div class="switch-row"><span>Показывать в каталоге</span><label class="switch"><input type="checkbox" id="active" ${p.is_active ? 'checked' : ''}><span></span></label></div>
     <div class="field" style="margin-top:6px"><label>Публикация</label>
       <div class="seg" id="pub"><button type="button" data-p="now">Сразу</button><button type="button" data-p="later">По расписанию</button></div>
@@ -212,8 +224,8 @@ async function viewProductForm(id, params) {
       </div></div>
     <div class="field" style="margin-top:6px"><label>Порядок сортировки</label><input class="input" id="sort" type="number" value="${esc(p.sort || 0)}"><div class="hint">Меньше — выше в каталоге</div></div>
     <div class="actions">
-      <button class="btn" id="save">${isNew ? 'Добавить товар' : 'Сохранить'}</button>
-      ${isNew ? '' : '<button class="btn danger" id="del">Удалить товар</button>'}
+      <button class="btn" id="save">${isNew ? 'Добавить байк' : 'Сохранить'}</button>
+      ${isNew ? '' : '<button class="btn danger" id="del">Удалить байк</button>'}
     </div>`;
 
   const renderImgs = () => {
@@ -325,7 +337,7 @@ async function viewProductForm(id, params) {
   $('#save').addEventListener('click', async () => {
     const body = {
       title: $('#title').value, brand: $('#brand').value, sku: $('#sku').value.trim(), category_ids: catIds,
-      price: $('#price').value, old_price: $('#old').value || null, description: $('#desc').value,
+      price: $('#price').value, old_price: null, deposit: $('#deposit').value, price_week: $('#pweek').value || null, price_month: $('#pmonth').value || null, description: $('#desc').value,
       sizes: parseSizes(),
       sizes_out: parseSizes().filter((s) => outSizes.has(s)),
       specs: specs.filter((s) => s.value.trim()), images,
@@ -345,10 +357,10 @@ async function viewProductForm(id, params) {
     } catch (e) { toast(e.message); btn.disabled = false; }
   });
   $('#del')?.addEventListener('click', async () => {
-    if (!(await confirmDialog('Удалить товар? Это действие нельзя отменить. Чтобы просто скрыть, выключите «Показывать в каталоге».'))) return;
+    if (!(await confirmDialog('Удалить байк? Это действие нельзя отменить. Чтобы просто скрыть, выключите «Показывать в каталоге».'))) return;
     await api(`/admin/products/${id}`, { method: 'DELETE' });
     await loadCatalog(true);
-    toast('Товар удалён'); go(fromCatalog ? '#/' : '#/admin/products');
+    toast('Байк удалён'); go(fromCatalog ? '#/' : '#/admin/products');
   });
 }
 
@@ -444,14 +456,16 @@ async function viewSettings() {
   const f = (k, label, hint = '', ph = '') => `<div class="field"><label>${label}</label>
     <input class="input" data-k="${k}" value="${esc(s[k] || '')}" placeholder="${esc(ph)}">${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
   app.innerHTML = `${topbar('Управление', '#/admin')}<h1>Настройки</h1>
-    ${f('operator_username', 'Telegram оператора', 'Сюда покупатель переходит с готовым текстом заказа', '@username')}
+    ${f('operator_username', 'Telegram оператора', 'Сюда клиент переходит с готовым текстом брони', '@username')}
     ${f('shop_name', 'Название')}
     ${f('tagline', 'Подзаголовок')}
     ${f('location', 'Локация')}
     ${f('currencies', 'Способы оплаты')}
     ${f('delivery_text', 'Доставка')}
     ${f('pickup_text', 'Самовывоз')}
-    ${f('ref_points_per_order', 'Баллы за заказ друга', 'Сколько баллов получает пригласивший за каждый полученный заказ друга. 1 балл = 1 ₽')}
+    ${f('delivery_price', 'Цена доставки, ฿')}
+    ${f('free_delivery_days', 'Бесплатная доставка от, дней')}
+    ${f('ref_points_per_order', 'Баллы за бронь друга', 'Сколько баллов получает пригласивший за каждую завершённую аренду друга. 1 балл = 1 ฿')}
     ${f('slogan', 'Слоган')}
     <button class="btn" id="save">Сохранить</button>`;
   $('#save').addEventListener('click', async () => {

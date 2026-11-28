@@ -103,6 +103,16 @@ if (!db.prepare('PRAGMA table_info(products)').all().some((c) => c.name === 'pub
   db.exec('ALTER TABLE products ADD COLUMN publish_at TEXT');
 }
 
+// 103 RENT: bike prices per week/month and deposit; booking dates, package and delivery point
+const addCol = (table, col, def) => {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+};
+addCol('products', 'price_week', 'INTEGER');
+addCol('products', 'price_month', 'INTEGER');
+addCol('products', 'deposit', 'INTEGER DEFAULT 0');
+for (const [c, d] of [['bike_id', 'INTEGER'], ['date_from', 'TEXT'], ['date_to', 'TEXT'], ['days', 'INTEGER'], ['package', 'TEXT'],
+  ['lat', 'REAL'], ['lng', 'REAL'], ['delivery_time', "TEXT DEFAULT ''"], ['deposit', 'INTEGER DEFAULT 0'], ['delivery_fee', 'INTEGER DEFAULT 0']]) addCol('orders', c, d);
+
 // Order numbers start from 1001
 const seq = db.prepare("SELECT seq FROM sqlite_sequence WHERE name='orders'").get();
 if (!seq) {
@@ -110,14 +120,16 @@ if (!seq) {
 }
 
 const DEFAULT_SETTINGS = {
-  shop_name: '103 MARKET',
-  tagline: 'Кроссовки и уличная одежда',
-  location: 'СПб, Юго-Запад',
+  shop_name: '103 RENT',
+  tagline: 'Кастомные байки в аренду',
+  location: 'Пхукет',
   operator_username: process.env.OPERATOR_USERNAME || '',
-  currencies: 'RUB ₽ · USD $ · USDT ₮',
-  delivery_text: 'Доставка по всему миру',
-  pickup_text: 'Самовывоз: Ленинский проспект, Юго-Запад, СПб',
-  slogan: 'Кроссы с Юго-Запада по всему миру',
+  currencies: 'Наличные · перевод · USDT',
+  delivery_text: 'Доставка к отелю или вилле по всему Пхукету',
+  pickup_text: 'Самовывоз: Патонг',
+  slogan: 'Кастомные байки по всему Пхукету',
+  delivery_price: '200',
+  free_delivery_days: '7',
 };
 const insSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSetting.run(k, v);
