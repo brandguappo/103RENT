@@ -110,9 +110,9 @@ async function viewReviews(params) {
   let filter = params?.get('filter') || '';
   let sort = params?.get('sort') || 'new';
   let items = [], more = false, stats = null;
-  app.innerHTML = `${product ? topbar('Отзывы о товаре', `#/p/${product}`) : '<div style="height:14px"></div>'}
+  app.innerHTML = `${product ? topbar('Отзывы о байке', `#/p/${product}`) : '<div style="height:14px"></div>'}
     <div class="rv-top"><h1>${product ? esc(p?.title || 'Отзывы') : 'Отзывы'}</h1>
-      ${product ? '' : '<div class="muted small">Что говорят покупатели 103 MARKET</div>'}</div>
+      ${product ? '' : '<div class="muted small">Что говорят райдеры 103 RENT</div>'}</div>
     <div id="sum"></div>
     <a class="btn rv-write" href="#/reviews/new${product ? `?product=${product}` : ''}">${icon('edit', 19)} Написать отзыв</a>
     <div class="chips" id="flt">${FILTERS.map(([k, t]) => `<button class="chip ${k === filter ? 'active' : ''}" data-f="${k}">${t}</button>`).join('')}</div>
@@ -203,7 +203,7 @@ async function viewReviewForm(id, params) {
   app.innerHTML = `${topbar(editing ? 'Изменить отзыв' : 'Новый отзыв', productId && !editing ? `#/p/${productId}` : '#/reviews')}
     <h1>${editing ? 'Изменить отзыв' : 'Ваш отзыв'}</h1>
     ${editing && !editing.mine ? `<div class="note warn">${icon('shield', 18)}<span>Вы меняете отзыв покупателя ${esc(editing.author.name)}. Под ним будет пометка «изм. магазином».</span></div>` : ''}
-    <div class="field"><label>Товар</label><div id="prod"></div></div>
+    <div class="field"><label>Байк</label><div id="prod"></div></div>
     <div class="field"><label>Оценка</label>
       <div class="rv-pick" id="rate">${[1, 2, 3, 4, 5].map((i) => `<button type="button" data-r="${i}" aria-label="${i}">${icon('star', 38, 'fill="currentColor" stroke-width="1"')}</button>`).join('')}</div>
       <div class="hint" id="rateW"></div></div>
@@ -222,7 +222,7 @@ async function viewReviewForm(id, params) {
     const mine = bought.filter((b) => byId(b.id));
     $('#prod').innerHTML = `${p ? `<div class="rv-prod sel">${img(p.images?.[0], p.title)}<span><b>${esc(p.title)}</b><small>${money(p.price)}</small></span><button type="button" class="rv-x" id="unpick">${icon('x', 16)}</button></div>`
       : `${mine.length ? `<div class="muted small" style="margin-bottom:6px">Ваши покупки</div><div class="rv-picks">${mine.map((b) => { const x = byId(b.id); return `<button type="button" class="rv-pk" data-p="${x.id}" ${b.reviewed ? 'disabled' : ''}>${img(x.images?.[0], x.title)}<span>${esc(x.title)}</span>${b.reviewed ? '<em>уже есть отзыв</em>' : ''}</button>`; }).join('')}</div>` : ''}
-        <input class="input" id="q" placeholder="Найти товар по названию" autocomplete="off"><div id="found"></div>`}`;
+        <input class="input" id="q" placeholder="Найти байк" autocomplete="off"><div id="found"></div>`}`;
     $('#unpick')?.addEventListener('click', () => { productId = 0; renderProd(); });
     $$('[data-p]', $('#prod')).forEach((b) => b.addEventListener('click', () => { productId = Number(b.dataset.p); haptic('light'); renderProd(); }));
     $('#q')?.addEventListener('input', (e) => {
@@ -257,7 +257,7 @@ async function viewReviewForm(id, params) {
     } catch (err) { toast(err.message); }
   });
   $('#send').addEventListener('click', async () => {
-    if (!productId) { toast('Выберите товар'); haptic('error'); return; }
+    if (!productId) { toast('Выберите байк'); haptic('error'); return; }
     if (!rating) { toast('Поставьте оценку'); haptic('error'); return; }
     const body = { product_id: productId, rating, text: $('#text').value, photos };
     $('#send').disabled = true;
@@ -280,7 +280,7 @@ export async function productReviews(el, p) {
   el.innerHTML = `<div class="divider"></div>
     <div class="rv-pp-h"><h2>Отзывы</h2>${r.stats.count ? `<a href="#/reviews?product=${p.id}">Все ${r.stats.count} ${icon('chevron', 15)}</a>` : ''}</div>
     ${r.stats.count ? summary(r.stats, { compact: true }) + items.map((x) => card(x, { product: false })).join('')
-      : '<div class="muted small" style="margin:-2px 0 10px">Отзывов пока нет. Купили эту вещь? Расскажите, как она вам.</div>'}
+      : '<div class="muted small" style="margin:-2px 0 10px">Отзывов пока нет. Катались на этом байке? Расскажите, как он вам.</div>'}
     <a class="btn light" href="#/reviews/new?product=${p.id}" style="margin:4px 0 8px">${icon('edit', 18)} Написать отзыв</a>`;
   bindCards(el, (id) => items.find((x) => x.id === id), () => productReviews(el, p));
 }

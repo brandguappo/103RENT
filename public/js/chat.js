@@ -132,11 +132,11 @@ async function viewMyChat() {
   const where = inVK ? 'сообщением от сообщества ВКонтакте' : 'сообщением от бота в Telegram';
   conversation({
     title: '<h1 style="margin:0">Чат</h1>',
-    sub: `Пишите продавцу: наличие, размеры, доставка. Ответ придёт сюда и ${where}.`,
+    sub: `Пиши менеджеру: свободные даты, стили, доставка. Ответ придёт сюда и ${where}.`,
     load: async (after) => {
       const r = await api('/chat?after=' + after);
       return { messages: r.messages, read_id: r.staff_read_id,
-        empty: `<div class="empty">${icon('chat', 44)}<div class="tt">Напишите нам</div>Спросите про наличие, размер или доставку. Менеджер ответит здесь.</div>` };
+        empty: `<div class="empty">${icon('chat', 44)}<div class="tt">Напишите нам</div>Спроси про свободные даты, кастом или доставку. Менеджер ответит здесь.</div>` };
     },
     send: (text) => api('/chat', { method: 'POST', body: { text } }),
     mine: (m) => !m.from_staff,

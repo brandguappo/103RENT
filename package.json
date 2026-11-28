@@ -1,7 +1,7 @@
 {
-  "name": "brand-space",
+  "name": "103-rent",
   "version": "1.0.0",
-  "description": "BRAND SPACE — Telegram Mini App магазин",
+  "description": "103 RENT — аренда кастомных байков на Пхукете (Telegram Mini App)",
   "main": "server/index.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",

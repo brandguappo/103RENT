@@ -47,25 +47,28 @@ function orderRecipients() {
 
 function notifyNewOrder(order) {
   const items = JSON.parse(order.items);
-  const lines = items.map((i) => `• ${esc(i.title)}${i.size ? ` (${esc(i.size)})` : ''} × ${i.qty} — ${fmt(i.price * i.qty)} ₽`);
+  const i = items[0] || {};
+  const d = (s) => (s ? new Date(`${s}T00:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '');
   const text = [
-    `🛍 <b>Новый заказ №${order.id}</b>`,
+    `🛵 <b>Новая бронь №${order.id}</b>`,
     '',
-    ...lines,
-    '',
-    ...(order.look_discount ? [`👕 Полный лук: −${fmt(order.look_discount)} ₽`] : []),
-    ...(order.discount_amount ? [`🎁 Скидка ${order.discount_pct}%: −${fmt(order.discount_amount)} ₽`] : []),
-    ...(order.points_used ? [`💎 Баллами: −${fmt(order.points_used)} ₽`] : []),
-    `<b>Итого:</b> ${fmt(order.total)} ₽`,
+    `<b>${esc(i.title || '')}</b> · ${esc(i.size || '')}`,
+    `📅 ${d(order.date_from)} → ${d(order.date_to)} (${order.days} дн.)${order.delivery_time ? `, к ${esc(order.delivery_time)}` : ''}`,
+    `Аренда: ${fmt(i.price)} ฿${order.delivery_fee ? ` + доставка ${fmt(order.delivery_fee)} ฿` : ''}`,
+    ...(order.discount_amount ? [`🎁 Скидка ${order.discount_pct}%: −${fmt(order.discount_amount)} ฿`] : []),
+    ...(order.points_used ? [`💎 Баллами: −${fmt(order.points_used)} ฿`] : []),
+    `<b>Итого:</b> ${fmt(order.total)} ฿ + депозит ${fmt(order.deposit)} ฿`,
     `<b>Оплата:</b> ${esc(order.currency)}`,
+    ...(i.extras?.length ? [`Допы: ${esc(i.extras.join(', '))}`] : []),
     '',
     `👤 ${esc(order.name)}${order.username ? ` (@${esc(order.username)})` : ''}`,
     `📞 ${esc(order.phone)}`,
-    order.delivery === 'pickup' ? '🏃 <b>Самовывоз</b>, Ленинский пр., Юго-Запад' : `🌍 <b>Доставка:</b> ${esc(order.address)}`,
+    order.delivery === 'pickup' ? '🏁 <b>Самовывоз</b> с точки выдачи' : `🚚 <b>Доставка:</b> ${esc(order.address)}`,
+    order.lat ? `📍 https://maps.google.com/?q=${order.lat},${order.lng}` : '',
     order.comment ? `💬 ${esc(order.comment)}` : '',
   ].filter((l) => l !== null).join('\n');
   const markup = WEBAPP_URL
-    ? { inline_keyboard: [[{ text: 'Открыть заказ', web_app: { url: `${WEBAPP_URL}#/admin/orders/${order.id}` } }]] }
+    ? { inline_keyboard: [[{ text: 'Открыть бронь', web_app: { url: `${WEBAPP_URL}#/admin/orders/${order.id}` } }]] }
     : undefined;
   for (const chat_id of orderRecipients()) {
     if (vk.isVkId(chat_id)) vk.send(chat_id, text, vk.appLink(`/admin/orders/${order.id}`));
@@ -93,9 +96,9 @@ function notifyChat(userId, name, username, text) {
 
 // The shop answered: tell the customer where they are
 function notifyChatAnswer(userId, text) {
-  if (vk.isVkId(userId)) { vk.send(userId, `Ответ 103 MARKET:\n\n${short(text)}`, vk.appLink('/chat')); return; }
+  if (vk.isVkId(userId)) { vk.send(userId, `Ответ 103 RENT:\n\n${short(text)}`, vk.appLink('/chat')); return; }
   const markup = WEBAPP_URL ? { inline_keyboard: [[{ text: 'Открыть чат', web_app: { url: `${WEBAPP_URL}#/chat` } }]] } : undefined;
-  call('sendMessage', { chat_id: userId, text: `💬 <b>Ответ 103 MARKET</b>\n\n${esc(short(text))}\n\n<i>Можно ответить прямо здесь</i>`, parse_mode: 'HTML', reply_markup: markup });
+  call('sendMessage', { chat_id: userId, text: `💬 <b>Ответ 103 RENT</b>\n\n${esc(short(text))}\n\n<i>Можно ответить прямо здесь</i>`, parse_mode: 'HTML', reply_markup: markup });
 }
 
 // Short note to everyone who handles orders, with a button into the app (skip the author)
@@ -137,30 +140,30 @@ function handleChatMessage(m) {
     .run(m.chat.id, from.username || null, from.first_name || '', from.last_name || '');
   chat.addMessage(m.chat.id, { fromStaff: false, authorId: m.chat.id, text: text.slice(0, chat.MAX_LEN), via: 'telegram' });
   notifyChat(m.chat.id, chat.nameOf(from), from.username, text);
-  call('sendMessage', { chat_id: m.chat.id, text: '✉️ Передали менеджеру. Ответ придёт сюда и в «Чат» в магазине.' });
+  call('sendMessage', { chat_id: m.chat.id, text: '✉️ Передали менеджеру. Ответ придёт сюда и в «Чат» в приложении.' });
 }
 
 const STATUS_TEXT = {
-  calculating: 'Рассчитываем доставку',
-  payment: 'Ожидает согласования и оплаты',
-  shipped: 'Отправлен',
-  delivered: 'Доставлен',
-  cancelled: 'Отменён',
+  calculating: 'Подтверждена, байк закреплён за тобой',
+  payment: 'Байк едет к тебе',
+  shipped: 'В аренде. Катайся аккуратно 🤙',
+  delivered: 'Байк возвращён, депозит отдан. Спасибо!',
+  cancelled: 'Отменена',
 };
 
 function notifyStatus(order) {
   const label = STATUS_TEXT[order.status];
   if (!label) return;
   if (vk.isVkId(order.user_id)) {
-    vk.send(order.user_id, `Заказ №${order.id}: ${label}`, vk.appLink(`/orders/${order.id}`));
+    vk.send(order.user_id, `Бронь №${order.id}: ${label}`, vk.appLink(`/orders/${order.id}`));
     return;
   }
   const markup = WEBAPP_URL
-    ? { inline_keyboard: [[{ text: 'Мой заказ', web_app: { url: `${WEBAPP_URL}#/orders/${order.id}` } }]] }
+    ? { inline_keyboard: [[{ text: 'Моя бронь', web_app: { url: `${WEBAPP_URL}#/orders/${order.id}` } }]] }
     : undefined;
   call('sendMessage', {
     chat_id: order.user_id,
-    text: `Заказ №${order.id}: <b>${label}</b>`,
+    text: `Бронь №${order.id}: <b>${label}</b>`,
     parse_mode: 'HTML',
     reply_markup: markup,
   });
@@ -187,9 +190,9 @@ async function setupProfile() {
       'Нажмите «Старт», чтобы открыть каталог.',
     ].join('\n').slice(0, 512),
   });
-  await call('setMyCommands', { commands: [{ command: 'start', description: 'Открыть магазин' }] });
+  await call('setMyCommands', { commands: [{ command: 'start', description: 'Выбрать байк' }] });
   if (WEBAPP_URL) {
-    await call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Магазин', web_app: { url: appUrl() } } });
+    await call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Байки', web_app: { url: appUrl() } } });
   }
 }
 
@@ -199,28 +202,28 @@ async function sendWelcome(chatId, payload) {
   const s = getSettings();
   // /start p_12 → open a specific product
   const hash = /^p_\d+$/.test(payload || '') ? `#/p/${payload.slice(2)}` : '';
-  const pickup = (s.pickup_text || 'Ленинский проспект, Юго-Запад').replace(/^Самовывоз:\s*/, '');
+  const pickup = (s.pickup_text || 'Самовывоз: Патонг').replace(/^Самовывоз:\s*/, '');
   const caption = [
-    `<b>${esc(s.shop_name)}</b>: оригинальные кроссовки и уличная одежда.`,
+    `<b>${esc(s.shop_name)}</b>: кастомные байки в аренду на Пхукете.`,
     '',
-    'Как заказать:',
-    '1. Открой магазин, выбери модель и размер',
-    '2. Оформи заявку: самовывоз или доставка',
-    '3. Менеджер подтвердит наличие и пришлёт реквизиты',
+    'Как взять байк:',
+    '1. Открой приложение, выбери байк и стиль',
+    '2. Выбери даты и точку доставки на карте',
+    '3. Менеджер подтвердит бронь и привезёт байк',
     '',
-    `📍 Самовывоз: ${esc(pickup)}`,
-    `🌍 ${esc(s.delivery_text)}`,
+    `📍 ${esc(pickup)}`,
+    `🛵 ${esc(s.delivery_text)}`,
   ].join('\n');
   const webBtn = WEBAPP_URL
-    ? { inline_keyboard: [[{ text: hash ? '🛍 Открыть товар' : '🛍 Открыть магазин', web_app: { url: appUrl(hash) } }]] }
+    ? { inline_keyboard: [[{ text: hash ? '🛵 Открыть байк' : '🛵 Выбрать байк', web_app: { url: appUrl(hash) } }]] }
     : null;
   // Fallback button: opens the bot's Main Mini App via a regular link
   const linkBtn = botUsername
-    ? { inline_keyboard: [[{ text: '🛍 Открыть магазин', url: `https://t.me/${botUsername}?startapp${payload && hash ? `=${payload}` : ''}` }]] }
+    ? { inline_keyboard: [[{ text: '🛵 Выбрать байк', url: `https://t.me/${botUsername}?startapp${payload && hash ? `=${payload}` : ''}` }]] }
     : null;
   // Try the nicest variant first; each failure falls back to a simpler one, so the user always gets an answer
   const attempts = [];
-  if (WEBAPP_URL) attempts.push(['sendPhoto', { photo: welcomeFileId || appUrl('img/welcome.jpg?v=panels'), caption, reply_markup: webBtn }]);
+  if (WEBAPP_URL) attempts.push(['sendPhoto', { photo: welcomeFileId || appUrl('img/welcome.jpg?v=rent1'), caption, reply_markup: webBtn }]);
   if (webBtn) attempts.push(['sendMessage', { text: caption, reply_markup: webBtn }]);
   if (linkBtn) attempts.push(['sendMessage', { text: caption, reply_markup: linkBtn }]);
   attempts.push(['sendMessage', { text: caption }]);

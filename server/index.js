@@ -4,6 +4,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const multer = require('multer');
 const { db, DATA_DIR, getSettings, tx } = require('./db');
+const rent = require('./rent');
 const { authMiddleware, can, GRANTABLE, OWNER_IDS, OWNER_USERNAMES, BOT_TOKEN } = require('./auth');
 const bot = require('./bot');
 const ref = require('./referrals');
@@ -55,6 +56,9 @@ function productOut(p) {
     sizes_out: jsonArr(p.sizes_out).map(String).filter((s) => sizes.includes(s)),
     category_ids: (() => { const ids = jsonArr(p.category_ids).map(Number).filter(Boolean); return ids.length ? ids : p.category_id ? [p.category_id] : []; })(),
     sku: p.sku || '',
+    price_week: p.price_week || null,
+    price_month: p.price_month || null,
+    deposit: p.deposit || 0,
     images: jsonArr(p.images),
     in_stock: !!p.in_stock,
     is_active: !!p.is_active,
@@ -85,6 +89,9 @@ function productIn(b) {
     })(),
     price: Math.max(0, toInt(b.price)),
     old_price: b.old_price ? Math.max(0, toInt(b.old_price)) : null,
+    price_week: b.price_week ? Math.max(0, toInt(b.price_week)) : null,
+    price_month: b.price_month ? Math.max(0, toInt(b.price_month)) : null,
+    deposit: Math.max(0, toInt(b.deposit)),
     description: str(b.description, 5000),
     specs: JSON.stringify(jsonArr(b.specs).map((s) => ({ label: str(s.label, 60), value: str(s.value, 200) })).filter((s) => s.value)),
     sizes: JSON.stringify(splitSizes(jsonArr(b.sizes))),
@@ -122,6 +129,7 @@ function publicSettings() {
     shop_name: s.shop_name, tagline: s.tagline, location: s.location,
     operator_username: s.operator_username, currencies: s.currencies,
     delivery_text: s.delivery_text, pickup_text: s.pickup_text, slogan: s.slogan,
+    rent: rent.rentSettings(),
     vk: vk.publicConfig(),
   };
 }
@@ -228,6 +236,8 @@ app.post('/api/orders', (req, res) => {
   res.json(orderOut(order));
 });
 
+rent.routes(app, { str, toInt, jsonArr, productOut, LIVE, nowIso, ref, bot, act });
+
 app.get('/api/orders', (req, res) => {
   const rows = db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 100').all(req.user.id);
   res.json(rows.map(orderOut));
@@ -257,8 +267,8 @@ app.get('/api/admin/products/:id', can('products'), (req, res) => {
 app.post('/api/admin/products', can('products'), (req, res) => {
   const p = productIn(req.body || {});
   if (!p.title) return res.status(400).json({ error: 'Укажите название' });
-  const r = db.prepare(`INSERT INTO products (title, brand, sku, category_id, category_ids, price, old_price, description, specs, sizes, sizes_out, images, in_stock, is_active, sort, publish_at)
-    VALUES (:title, :brand, :sku, :category_id, :category_ids, :price, :old_price, :description, :specs, :sizes, :sizes_out, :images, :in_stock, :is_active, :sort, :publish_at)`).run(p);
+  const r = db.prepare(`INSERT INTO products (title, brand, sku, category_id, category_ids, price, old_price, description, specs, sizes, sizes_out, images, in_stock, is_active, sort, publish_at, price_week, price_month, deposit)
+    VALUES (:title, :brand, :sku, :category_id, :category_ids, :price, :old_price, :description, :specs, :sizes, :sizes_out, :images, :in_stock, :is_active, :sort, :publish_at, :price_week, :price_month, :deposit)`).run(p);
   res.json(productOut(db.prepare('SELECT * FROM products WHERE id = ?').get(r.lastInsertRowid)));
 });
 app.put('/api/admin/products/:id', can('products'), (req, res) => {
@@ -267,7 +277,7 @@ app.put('/api/admin/products/:id', can('products'), (req, res) => {
   const id = toInt(req.params.id);
   const r = db.prepare(`UPDATE products SET title=:title, brand=:brand, sku=:sku, category_id=:category_id, category_ids=:category_ids, price=:price, old_price=:old_price,
     description=:description, specs=:specs, sizes=:sizes, sizes_out=:sizes_out, images=:images, in_stock=:in_stock, is_active=:is_active, sort=:sort, publish_at=:publish_at,
-    updated_at=datetime('now') WHERE id=:id`).run({ ...p, id });
+    price_week=:price_week, price_month=:price_month, deposit=:deposit, updated_at=datetime('now') WHERE id=:id`).run({ ...p, id });
   if (!r.changes) return res.status(404).json({ error: 'Товар не найден' });
   res.json(productOut(db.prepare('SELECT * FROM products WHERE id = ?').get(id)));
 });
@@ -441,7 +451,7 @@ app.post('/api/admin/points', can('orders'), (req, res) => {
 });
 
 // ---------- admin: settings ----------
-const SETTING_KEYS = ['shop_name', 'tagline', 'location', 'operator_username', 'currencies', 'delivery_text', 'pickup_text', 'slogan', 'ref_points_per_order'];
+const SETTING_KEYS = ['shop_name', 'tagline', 'location', 'operator_username', 'currencies', 'delivery_text', 'pickup_text', 'slogan', 'ref_points_per_order', 'delivery_price', 'free_delivery_days'];
 app.get('/api/admin/settings', can('settings'), (req, res) => res.json(getSettings()));
 app.put('/api/admin/settings', can('settings'), (req, res) => {
   const b = req.body || {};
@@ -466,7 +476,7 @@ app.use((err, req, res, next) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`103 MARKET listening on :${PORT}`);
+  console.log(`103 RENT listening on :${PORT}`);
   console.log(`[config] BOT_TOKEN: ${BOT_TOKEN ? `задан (${BOT_TOKEN.split(':')[0]}:…)` : 'НЕ ЗАДАН'}`);
   console.log(`[config] OWNER_IDS: ${[...OWNER_IDS, ...OWNER_USERNAMES.map((u) => '@' + u)].join(', ') || 'НЕ ЗАДАН'}`);
   console.log(`[config] WEBAPP_URL: ${bot.WEBAPP_URL || 'не задан'}`);
