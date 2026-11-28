@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS app_sessions (
 CREATE INDEX IF NOT EXISTS app_sessions_user ON app_sessions(user_id);
 CREATE INDEX IF NOT EXISTS app_sessions_start ON app_sessions(started_at);
 `);
-// users from before first_seen existed: the «впервые открыл(а) магазин» action, otherwise the last visit
+// users from before first_seen existed: the «впервые открыл(а) приложение» action, otherwise the last visit
 db.exec(`UPDATE users SET first_seen = COALESCE(
   (SELECT MIN(created_at) FROM activity a WHERE a.user_id = users.id AND a.type = 'join'), last_seen, datetime('now'))
   WHERE first_seen IS NULL`);

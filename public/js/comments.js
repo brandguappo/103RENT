@@ -34,7 +34,7 @@ export async function productComments(el, p) {
     const shown = open || list.length <= 5 ? list : list.slice(-5);
     $('#pcList', el).innerHTML = (shown.length < list.length ? `<button class="pc-more" id="pcMore">Показать ещё ${list.length - shown.length} ${plural(list.length - shown.length)}</button>` : '')
       + (shown.length ? shown.map((c) => `<div class="rv-c pc-c ${c.author.staff ? 'staff' : ''}">${avatar(c.author)}
-        <div><div class="rv-c-h"><b>${esc(c.author.name)}</b>${c.author.staff ? '<em class="pc-badge">магазин</em>' : ''}<span>${esc(when(c.created_at))}</span>
+        <div><div class="rv-c-h"><b>${esc(c.author.name)}</b>${c.author.staff ? '<em class="pc-badge">103 RENT</em>' : ''}<span>${esc(when(c.created_at))}</span>
           ${c.can_delete ? `<button class="rv-c-x" data-del="${c.id}" aria-label="Удалить">${icon('trash', 15)}</button>` : ''}</div>
         ${c.reply_to ? `<div class="pc-to">${icon('back', 12)} ${esc(c.reply_to.name)}</div>` : ''}
         <div class="rv-c-t">${esc(c.text)}</div>

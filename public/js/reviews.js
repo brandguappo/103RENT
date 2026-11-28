@@ -38,7 +38,7 @@ function card(r, { full = false, product = true } = {}) {
   return `<article class="rv-card" data-rv="${r.id}">
     <div class="rv-head">${avatar(r.author)}
       <div class="rv-who"><b>${esc(r.author.name)}</b>
-        <span>${r.verified ? `<em class="rv-ok">${icon('check', 11, 'stroke-width="3"')} купил(а) в 103</em> · ` : ''}${esc(when(r.created_at))}${r.edited_by ? ` · ${r.edited_by === 'staff' ? 'изм. магазином' : 'изменён'}` : ''}</span></div>
+        <span>${r.verified ? `<em class="rv-ok">${icon('check', 11, 'stroke-width="3"')} арендовал(а) в 103</em> · ` : ''}${esc(when(r.created_at))}${r.edited_by ? ` · ${r.edited_by === 'staff' ? 'изм. 103 RENT' : 'изменён'}` : ''}</span></div>
       ${r.can_edit ? `<button class="rv-more" data-menu="${r.id}" aria-label="Ещё">${icon('dots', 20)}</button>` : ''}
     </div>
     <div class="rv-rate">${stars(r.rating, 15)}<span>${RATE_WORD[r.rating]}</span></div>
@@ -70,7 +70,7 @@ function bindCards(root, get, onChange) {
   $$('[data-menu]', root).forEach((b) => b.addEventListener('click', () => {
     const r = get(Number(b.dataset.menu)); if (!r) return;
     menu([
-      ['edit', r.mine ? 'Изменить отзыв' : 'Изменить (как магазин)', () => go(`#/reviews/${r.id}/edit`)],
+      ['edit', r.mine ? 'Изменить отзыв' : 'Изменить (как 103 RENT)', () => go(`#/reviews/${r.id}/edit`)],
       ['trash', 'Удалить отзыв', async () => {
         if (!(await confirmDialog(r.mine ? 'Удалить ваш отзыв?' : `Удалить отзыв ${r.author.name}?`))) return;
         try { await api(`/reviews/${r.id}`, { method: 'DELETE' }); haptic('success'); toast('Отзыв удалён'); loadCatalog(true); onChange?.('deleted', r); } catch (err) { toast(err.message); }
@@ -202,7 +202,7 @@ async function viewReviewForm(id, params) {
   const byId = (pid) => prods.find((x) => x.id === pid) || (editing?.product?.id === pid ? { ...editing.product, images: [editing.product.image] } : null);
   app.innerHTML = `${topbar(editing ? 'Изменить отзыв' : 'Новый отзыв', productId && !editing ? `#/p/${productId}` : '#/reviews')}
     <h1>${editing ? 'Изменить отзыв' : 'Ваш отзыв'}</h1>
-    ${editing && !editing.mine ? `<div class="note warn">${icon('shield', 18)}<span>Вы меняете отзыв покупателя ${esc(editing.author.name)}. Под ним будет пометка «изм. магазином».</span></div>` : ''}
+    ${editing && !editing.mine ? `<div class="note warn">${icon('shield', 18)}<span>Вы меняете отзыв клиента ${esc(editing.author.name)}. Под ним будет пометка «изм. 103 RENT».</span></div>` : ''}
     <div class="field"><label>Байк</label><div id="prod"></div></div>
     <div class="field"><label>Оценка</label>
       <div class="rv-pick" id="rate">${[1, 2, 3, 4, 5].map((i) => `<button type="button" data-r="${i}" aria-label="${i}">${icon('star', 38, 'fill="currentColor" stroke-width="1"')}</button>`).join('')}</div>

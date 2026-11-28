@@ -450,7 +450,7 @@ app.post('/api/admin/points', can('orders'), (req, res) => {
   if (!amount) return res.status(400).json({ error: 'Укажите количество баллов' });
   const bal = ref.balance(userId);
   if (amount < 0 && -amount > bal) return res.status(400).json({ error: `На счёте только ${bal} баллов` });
-  const note = str(b.note, 200) || (amount < 0 ? 'Обмен на деньги у оператора' : 'Начисление от магазина');
+  const note = str(b.note, 200) || (amount < 0 ? 'Обмен на деньги у оператора' : 'Начисление от 103 RENT');
   ref.addPoints(userId, amount, 'manual', note);
   const now = ref.balance(userId);
   bot.send(userId, amount < 0
@@ -460,7 +460,7 @@ app.post('/api/admin/points', can('orders'), (req, res) => {
 });
 
 // ---------- admin: settings ----------
-const SETTING_KEYS = ['shop_name', 'tagline', 'location', 'operator_username', 'currencies', 'delivery_text', 'pickup_text', 'slogan', 'ref_points_per_order', 'delivery_price', 'free_delivery_days'];
+const SETTING_KEYS = ['shop_name', 'tagline', 'location', 'operator_username', 'currencies', 'delivery_text', 'pickup_text', 'slogan', 'ref_pct', 'ref_pct_top', 'ref_top_at', 'delivery_price', 'free_delivery_days'];
 app.get('/api/admin/settings', can('settings'), (req, res) => res.json(getSettings()));
 app.put('/api/admin/settings', can('settings'), (req, res) => {
   const b = req.body || {};

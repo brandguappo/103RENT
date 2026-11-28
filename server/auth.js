@@ -99,12 +99,12 @@ function authMiddleware(req, res, next) {
     const reason = header.startsWith('vk ') ? vk.error() : !header.startsWith('tma ') ? 'no_init_data' : lastAuthError;
     const msg = {
       no_token: 'На сервере не задан BOT_TOKEN',
-      bad_signature: 'BOT_TOKEN на сервере не совпадает с ботом, через который открыт магазин',
-      expired: 'Сессия устарела, закройте и откройте магазин заново',
+      bad_signature: 'BOT_TOKEN на сервере не совпадает с ботом, через который открыто приложение',
+      expired: 'Сессия устарела, закройте и откройте приложение заново',
       vk_no_secret: 'На сервере не задан VK_APP_SECRET',
       vk_bad_signature: 'VK_APP_SECRET на сервере не совпадает с мини-аппом ВКонтакте',
       vk_bad_app: 'VK_APP_ID на сервере не совпадает с мини-аппом ВКонтакте',
-      vk_expired: 'Сессия устарела, закройте и откройте магазин заново',
+      vk_expired: 'Сессия устарела, закройте и откройте приложение заново',
     }[reason] || 'Откройте приложение через Telegram или ВКонтакте';
     if (reason !== 'no_init_data') console.warn(`[auth] отказ: ${reason}`);
     return res.status(401).json({ error: msg, reason });

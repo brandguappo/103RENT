@@ -151,7 +151,7 @@ export async function openSizePicker(onDone) {
   sheet.innerHTML = `<div class="sheet-bg"></div><div class="sheet" role="dialog" aria-label="Мой размер">
     <div class="sheet-grip"></div>
     <div class="sheet-title">Мой размер</div>
-    <div class="muted small" style="margin-bottom:12px">Покажем только пары и вещи, которые есть в вашем размере. Размер сохранится в профиле.</div>
+    <div class="muted small" style="margin-bottom:12px">Размер сохранится в профиле.</div>
     ${sizes.length ? `<div class="sizes size-pick">${sizes.map((s) => `<button class="size ${s === state.size ? 'active' : ''}" data-pick="${esc(s)}">${esc(s)}</button>`).join('')}</div>`
       : '<div class="muted">Размеров в каталоге пока нет</div>'}
     ${state.size ? '<button class="btn light" id="sizeReset" style="margin-top:14px">Показать все размеры</button>' : ''}
