@@ -14,7 +14,7 @@ const STATUS_FLOW = ['new', 'calculating', 'payment', 'shipped', 'delivered', 'c
 
 function guard(perm) {
   if (perm ? has(perm) : state.me?.permissions?.length) return true;
-  app.innerHTML = `${topbar('', '#/')}<div class="empty">${icon('shield', 48)}<div class="tt">Нет доступа</div>Этот раздел доступен только сотрудникам магазина</div>`;
+  app.innerHTML = `${topbar('', '#/')}<div class="empty">${icon('shield', 48)}<div class="tt">Нет доступа</div>Этот раздел доступен только сотрудникам 103 RENT</div>`;
   return false;
 }
 
@@ -399,7 +399,7 @@ async function viewStaff() {
       <div class="field"><input class="input" id="ttl" placeholder="Должность, например «Менеджер»"></div>
       <div id="perms">${permBoxes(['orders'])}</div>
       <button class="btn" id="add" style="margin-top:8px">Добавить</button>
-      <div class="hint muted small" style="margin-top:8px">Сотрудник откроет магазин в боте или во ВКонтакте и увидит вкладку «Админ» только с отмеченными разделами. Управлять сотрудниками может только владелец.</div>
+      <div class="hint muted small" style="margin-top:8px">Сотрудник откроет приложение в боте или во ВКонтакте и увидит вкладку «Админ» только с отмеченными разделами. Управлять сотрудниками может только владелец.</div>
     </div>
     <h2>Команда</h2>
     ${staff.length ? staff.map((s) => `<div class="box">
@@ -449,7 +449,9 @@ async function viewSettings() {
     ${f('pickup_text', 'Самовывоз')}
     ${f('delivery_price', 'Цена доставки, ฿')}
     ${f('free_delivery_days', 'Бесплатная доставка от, дней')}
-    ${f('ref_points_per_order', 'Баллы за бронь друга', 'Сколько баллов получает пригласивший за каждую завершённую аренду друга. 1 балл = 1 ฿')}
+    ${f('ref_pct', 'Процент пригласившему, %', 'Сколько процентов от суммы каждой аренды друга получает пригласивший, пожизненно. Начисляется баллами, когда байк возвращён. 1 балл = 1 ฿')}
+    ${f('ref_pct_top', 'Повышенный процент, %', 'Процент, когда у пригласившего набралось нужное число друзей с арендой')}
+    ${f('ref_top_at', 'Друзей с арендой для повышенного процента', 'Например, 10: из 50 приглашённых 10 взяли байк, и процент вырос')}
     ${f('slogan', 'Слоган')}
     <button class="btn" id="save">Сохранить</button>`;
   $('#save').addEventListener('click', async () => {
@@ -460,7 +462,7 @@ async function viewSettings() {
 
 // ---------- admin: customer actions feed ----------
 const ACT = {
-  join: ['user', 'впервые открыл(а) магазин'],
+  join: ['user', 'впервые открыл(а) приложение'],
   view: ['eye', 'смотрит'],
   fav_add: ['heart', 'лайкнул(а)'],
   fav_remove: ['heart', 'убрал(а) лайк'],

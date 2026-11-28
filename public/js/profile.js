@@ -22,9 +22,9 @@ async function viewProfile() {
   const username = p.user.username || tgUser.username;
   const photo = p.user.photo_url || tgUser.photo_url;
   const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-  const next = p.tiers.find((t) => p.invited < t.at);
-  const prevAt = [...p.tiers].reverse().find((t) => p.invited >= t.at)?.at || 0;
-  const pct = next ? Math.round(((p.invited - prevAt) / (next.at - prevAt)) * 100) : 100;
+  const next = p.tiers.find((t) => p.active < t.at);
+  const prevAt = [...p.tiers].reverse().find((t) => p.active >= t.at)?.at || 0;
+  const pct = next ? Math.round(((p.active - prevAt) / (next.at - prevAt)) * 100) : 100;
   const shareText = 'Кастомные байки в аренду на Пхукете. Заходи в 103 RENT по моей ссылке 🛵';
 
   app.innerHTML = `
@@ -37,8 +37,8 @@ async function viewProfile() {
 
     <div class="pf-stats">
       <div class="pf-stat"><div class="v">${p.balance}</div><div class="k">${plural(p.balance, 'балл', 'балла', 'баллов')}<br><span>1 балл = 1 ฿</span></div></div>
-      <div class="pf-stat"><div class="v">${p.discount_pct ? `${p.discount_pct}%` : '0%'}</div><div class="k">личная скидка<br><span>${p.discount_pct ? 'на все брони' : `с ${p.tiers[0].at} друзей`}</span></div></div>
-      <div class="pf-stat"><div class="v">${p.invited}</div><div class="k">${plural(p.invited, 'друг', 'друга', 'друзей')}<br><span>${p.active} с покупкой</span></div></div>
+      <div class="pf-stat"><div class="v">${p.ref_pct || p.tiers[0].pct}%</div><div class="k">с аренд друзей<br><span>${p.ref_pct ? 'пожизненно' : 'с первой аренды'}</span></div></div>
+      <div class="pf-stat"><div class="v">${p.invited}</div><div class="k">${plural(p.invited, 'друг', 'друга', 'друзей')}<br><span>${p.active} с арендой</span></div></div>
     </div>
 
     <div class="pf-links">
@@ -54,7 +54,8 @@ async function viewProfile() {
       <div class="pf-title">Баллы: ${p.balance} = ${money(p.balance)}</div>
       <div class="pf-how" style="margin-top:0">
         <div>💸 Обменять на деньги у оператора</div>
-        <div>👟 Или потратить как скидку на любую пару при оформлении</div>
+        <div>🛵 Или оплатить ими свою аренду при бронировании</div>
+        ${p.earned ? `<div>🎁 Всего заработано на друзьях: ${money(p.earned)}</div>` : ''}
       </div>
       ${p.operator_username || (inVK && vk.groupId) ? `<button class="btn light" id="cash" style="margin-top:12px;width:100%" ${p.balance ? '' : 'disabled'}>${icon('chat', 18)} Обменять у оператора</button>` : ''}
     </div>
@@ -68,28 +69,28 @@ async function viewProfile() {
         </div>
         ${inVK ? `<button class="btn light" id="story" style="margin-top:8px;width:100%">${icon('spark', 18)} В историю ВКонтакте</button>` : ''}` : '<div class="muted small">Ссылка появится, когда бот запустится на сервере.</div>'}
       <div class="pf-how">
-        <div><b>1.</b> Друг открывает магазин по вашей ссылке.</div>
-        <div><b>2.</b> Он засчитывается вам сразу. ${p.tiers.map((t) => `${t.at} друзей: скидка ${t.discount}%`).join(', ')}.</div>
-        <div><b>3.</b> За каждый его завершённую аренду вам +${p.points_per_order} баллов.</div>
+        <div><b>1.</b> Друг открывает 103 RENT по вашей ссылке и закрепляется за вами навсегда.</div>
+        <div><b>2.</b> С каждой его аренды вам ${p.tiers[0].pct}% от суммы чека баллами, пожизненно. Баллы приходят, когда байк возвращён.</div>
+        <div><b>3.</b> Когда ${p.tiers[1].at} ${plural(p.tiers[1].at, 'друг', 'друга', 'друзей')} возьмут байк, процент вырастет до ${p.tiers[1].pct}% со всех аренд.</div>
       </div>
     </div>
 
     <div class="pf-card">
       <div class="pf-title">Уровни</div>
       ${next ? `<div class="pf-prog"><div class="bar"><i style="width:${pct}%"></i></div>
-        <div class="muted small">Ещё ${next.at - p.invited} ${plural(next.at - p.invited, 'друг', 'друга', 'друзей')} до уровня «${esc(next.title)}»</div></div>`
+        <div class="muted small">Ещё ${next.at - p.active} ${plural(next.at - p.active, 'друг', 'друга', 'друзей')} с арендой до уровня «${esc(next.title)}»</div></div>`
         : '<div class="muted small" style="margin-bottom:10px">Все уровни открыты, спасибо, что вы с нами 👑</div>'}
       ${p.tiers.map((t) => {
-        const done = p.invited >= t.at;
+        const done = p.active >= t.at;
         return `<div class="pf-tier ${done ? 'done' : ''}"><span class="c">${done ? icon('check', 16, 'stroke-width="2.6"') : t.at}</span>
-          <span><b>${t.at} друзей</b><small>${esc(t.title)}</small></span></div>`;
+          <span><b>${t.at} ${plural(t.at, 'друг', 'друга', 'друзей')} с арендой</b><small>${esc(t.title)}</small></span></div>`;
       }).join('')}
     </div>
 
     <div class="pf-card">
       <div class="pf-title">Приглашённые друзья <span class="muted">${p.invited}</span></div>
       ${p.friends.length ? p.friends.map((f) => `<div class="pf-row"><span>${esc(f.name)}</span>
-        <span class="badge ${f.active ? 'delivered' : ''}">${f.active ? 'есть покупка' : 'ждём покупку'}</span></div>`).join('')
+        <span class="badge ${f.active ? 'delivered' : ''}">${f.active ? 'брал байк' : 'ждём аренду'}</span></div>`).join('')
         : '<div class="muted small">Пока никого. Отправьте ссылку друзьям, и они появятся здесь.</div>'}
     </div>
 
@@ -97,7 +98,7 @@ async function viewProfile() {
       <div class="pf-title">История баллов</div>
       ${p.history.length ? p.history.map((h) => `<div class="pf-row"><span><b>${esc(REASON[h.reason] || h.reason)}</b><small>${esc(h.note || '')} · ${esc(dt(h.created_at))}</small></span>
         <span class="pf-delta ${h.delta > 0 ? 'plus' : ''}">${h.delta > 0 ? '+' : ''}${h.delta}</span></div>`).join('')
-        : `<div class="muted small">Баллов пока нет. За каждую завершённую аренду друга придёт +${p.points_per_order}.</div>`}
+        : `<div class="muted small">Баллов пока нет. С каждой аренды друга придёт ${p.ref_pct || p.tiers[0].pct}% от суммы.</div>`}
     </div>`;
 
   $('#vkMsg')?.addEventListener('click', async () => {
