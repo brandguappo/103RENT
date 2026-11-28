@@ -138,17 +138,17 @@ function routes(app, { upload, can, notify, log }) {
     if (rating < 1 || rating > 5) return { error: 'Поставьте оценку от 1 до 5 звёзд' };
     const text = str(b.text, 3000);
     const photos = photosIn(b.photos);
-    if (text.length < 3 && !photos.length) return { error: 'Напишите пару слов о товаре' };
+    if (text.length < 3 && !photos.length) return { error: 'Напишите пару слов о байке' };
     return { rating, text, photos };
   };
   app.post('/api/reviews', (req, res) => {
     const b = req.body || {};
     const product = toInt(b.product_id);
-    if (!db.prepare('SELECT 1 FROM products WHERE id = ?').get(product)) return fail(res, 400, 'Выберите товар');
+    if (!db.prepare('SELECT 1 FROM products WHERE id = ?').get(product)) return fail(res, 400, 'Выберите байк');
     const v = reviewIn(b);
     if (v.error) return fail(res, 400, v.error);
     if (db.prepare('SELECT 1 FROM reviews WHERE user_id = ? AND product_id = ?').get(req.user.id, product)) {
-      return fail(res, 400, 'Вы уже оставили отзыв на этот товар. Его можно изменить.');
+      return fail(res, 400, 'Вы уже оставили отзыв на этот байк. Его можно изменить.');
     }
     if (db.prepare("SELECT COUNT(*) AS n FROM reviews WHERE user_id = ? AND created_at > datetime('now', '-1 day')").get(req.user.id).n >= 10) {
       return fail(res, 429, 'Слишком много отзывов за день, попробуйте завтра');

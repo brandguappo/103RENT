@@ -110,6 +110,18 @@ const addCol = (table, col, def) => {
 addCol('products', 'price_week', 'INTEGER');
 addCol('products', 'price_month', 'INTEGER');
 addCol('products', 'deposit', 'INTEGER DEFAULT 0');
+// bike passport: engine, year, wrap/tuning, minimum rental days (sku holds the plate number)
+addCol('products', 'engine_cc', 'INTEGER');
+addCol('products', 'year', 'INTEGER');
+addCol('products', 'style', "TEXT DEFAULT ''");
+addCol('products', 'min_days', 'INTEGER DEFAULT 1');
+// demo bikes kept the engine size in specs: move it to its own field
+for (const r of db.prepare("SELECT id, specs FROM products WHERE engine_cc IS NULL").all()) {
+  let specs = []; try { specs = JSON.parse(r.specs || '[]'); } catch {}
+  const s = specs.find((x) => /объём/i.test(x.label || ''));
+  const cc = s && parseInt(s.value, 10);
+  if (cc) db.prepare('UPDATE products SET engine_cc = ?, specs = ? WHERE id = ?').run(cc, JSON.stringify(specs.filter((x) => x !== s)), r.id);
+}
 for (const [c, d] of [['bike_id', 'INTEGER'], ['date_from', 'TEXT'], ['date_to', 'TEXT'], ['days', 'INTEGER'], ['package', 'TEXT'],
   ['lat', 'REAL'], ['lng', 'REAL'], ['delivery_time', "TEXT DEFAULT ''"], ['deposit', 'INTEGER DEFAULT 0'], ['delivery_fee', 'INTEGER DEFAULT 0']]) addCol('orders', c, d);
 

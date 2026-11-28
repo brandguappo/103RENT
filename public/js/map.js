@@ -31,7 +31,7 @@ const C = {
   casing: '#0b0b0e', minor: '#4b4c57', mid: '#8d8e9b', major: '#e4e4ec',
   label: '#f1f1f6', halo: '#08080a', sea: '#7fb2e6', accent: '#8B5FCF',
 };
-const NAME = ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']];
+const NAME = ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name_int'], ['get', 'name:latin'], ['get', 'name']];
 const w = (z1, v1, z2, v2) => ['interpolate', ['exponential', 1.6], ['zoom'], z1, v1, z2, v2];
 const road = (id, classes, color, [z1, v1, z2, v2], casing = true) => [
   ...(casing ? [{ id: `${id}-case`, type: 'line', source: 'omt', 'source-layer': 'transportation',
@@ -103,6 +103,14 @@ export async function createMap(el, opts = {}) {
   });
   map.touchZoomRotate.disableRotation();
   map.addControl(new ml.AttributionControl({ compact: true, customAttribution: '© OpenStreetMap · OpenFreeMap' }));
+  // Free the WebGL map once its screen is gone, so its handlers do not run on the next page
+  const off = () => {
+    if (el.isConnected) return;
+    window.removeEventListener('hashchange', later);
+    try { map.remove(); } catch {}
+  };
+  const later = () => setTimeout(off, 0);
+  window.addEventListener('hashchange', later);
   return { map, ml };
 }
 

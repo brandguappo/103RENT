@@ -70,13 +70,23 @@ window.addEventListener('chat-unread', () => renderTabbar(state.tab));
 const dshort = (s) => (s ? new Date(`${s}T00:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '');
 
 // ---------- product card ----------
+// Bike passport chips on the product page: engine, year, wrap/tuning, minimum term
+function bikePassport(p) {
+  const chips = [
+    p.engine_cc && ['bike', `${p.engine_cc} cc`],
+    p.year && ['cal', `${p.year} г.`],
+    p.min_days > 1 && ['clock', `от ${p.min_days} ${plural(p.min_days, 'дня', 'дней', 'дней')}`],
+  ].filter(Boolean);
+  return (chips.length ? `<div class="passport">${chips.map(([i, t]) => `<span>${icon(i, 15)}${esc(t)}</span>`).join('')}</div>` : '')
+    + (p.style ? `<div class="info-row">${icon('palette', 20)}<span>${esc(p.style)}</span></div>` : '');
+}
 function card(p) {
   const fav = store.isFav(p.id);
   return `<a class="card ${p.in_stock ? '' : 'oos'}" href="#/p/${p.id}">
     <div class="ph">${bikeImg(p)}</div>
     ${p.in_stock ? '' : '<span class="tag">В аренде</span>'}
     <button class="fav-btn ${fav ? 'on' : ''}" data-fav="${p.id}" aria-label="В избранное">${icon('heart', 16)}<b data-likes="${p.id}">${p.likes || ''}</b></button>
-    ${p.brand ? `<div class="b">${esc(p.brand)}</div>` : ''}
+    ${p.brand || p.engine_cc ? `<div class="b">${esc([p.brand, p.engine_cc ? `${p.engine_cc} cc` : ''].filter(Boolean).join(' · '))}</div>` : ''}
     <div class="t">${esc(p.title)}</div>
     <div class="p"><small>от</small> ${money(p.price)}<small> / день</small></div>
     ${p.rating ? `<div class="rt">${icon('star', 12, 'fill="currentColor"')}${String(p.rating.avg).replace('.', ',')}<span>(${p.rating.count})</span></div>` : ''}
@@ -245,7 +255,7 @@ async function viewCategory(id) {
     $('#sizeWrap').innerHTML = all.some((p) => p.sizes.length) ? sizeBar() : '';
     bindSizeBar(render);
     $('#grid').innerHTML = list.length
-      ? `<div class="muted small" style="margin:0 0 10px">${list.length} ${plural(list.length, 'товар', 'товара', 'товаров')}${state.size ? ` в размере ${esc(state.size)}` : ''}</div><div class="grid">${list.map(card).join('')}</div>`
+      ? `<div class="muted small" style="margin:0 0 10px">${list.length} ${plural(list.length, 'байк', 'байка', 'байков')}</div><div class="grid">${list.map(card).join('')}</div>`
       : `<div class="empty">${icon(all.length ? 'filter' : 'bag', 44)}<div class="tt">${all.length ? `В размере ${esc(state.size)} здесь пока ничего` : 'Здесь пока пусто'}</div>${all.length
           ? 'Посмотрите другие размеры или напишите нам, подберём под заказ<br><button class="btn sm" id="sizeAll">Показать все размеры</button>' : 'Скоро добавим новинки'}</div>`;
     $('#sizeAll')?.addEventListener('click', () => { setSize(''); render(); });
@@ -266,14 +276,14 @@ function openQuickAdd() {
   sheet.innerHTML = `<div class="sheet-bg"></div><div class="sheet" role="dialog" aria-label="Быстрые действия">
     <div class="sheet-grip"></div>
     <div class="sheet-title">Добавить в каталог</div>
-    <a class="sheet-item" href="#/admin/products/new?from=catalog">${icon('box', 22)}<span>Новый товар<small>Фото, цена, размеры. Можно опубликовать по расписанию</small></span></a>
-    <button class="sheet-item" id="qaCat">${icon('tag', 22)}<span>Новая категория<small>Появится плиткой в каталоге, когда в ней будут товары</small></span></button>
+    <a class="sheet-item" href="#/admin/products/new?from=catalog">${icon('box', 22)}<span>Новый байк<small>Фото, цены, плёнка и тюнинг. Можно опубликовать по расписанию</small></span></a>
+    <button class="sheet-item" id="qaCat">${icon('tag', 22)}<span>Новая категория<small>Появится плиткой в каталоге, когда в ней будут байки</small></span></button>
     <div class="sheet-inline" id="qaCatForm" hidden>
       <input class="input" id="qaCatName" placeholder="Например, «Кроссовки»" maxlength="60">
       <button class="btn sm" id="qaCatSave">Создать</button>
     </div>
-    <a class="sheet-item" href="#/admin/products?f=scheduled">${icon('clock', 22)}<span>Отложенные товары<small>Что и когда появится в каталоге</small></span></a>
-    <a class="sheet-item" href="#/admin/products">${icon('grid', 22)}<span>Все товары<small>Редактировать, скрыть, удалить</small></span></a>
+    <a class="sheet-item" href="#/admin/products?f=scheduled">${icon('clock', 22)}<span>Отложенные байки<small>Что и когда появится в каталоге</small></span></a>
+    <a class="sheet-item" href="#/admin/products">${icon('grid', 22)}<span>Все байки<small>Редактировать, скрыть, удалить</small></span></a>
   </div>`;
   document.body.appendChild(sheet);
   requestAnimationFrame(() => sheet.classList.add('open'));
@@ -327,17 +337,13 @@ async function viewProduct(id) {
     ${imgs.length > 1 ? `<div class="dots" id="dots">${imgs.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
     ${p.brand ? `<div class="pp-brand">${esc(p.brand)}</div>` : '<div style="height:14px"></div>'}
     <div class="pp-title">${esc(p.title)}</div>
-    ${p.sku ? `<button class="pp-sku" id="sku" type="button"><span>Артикул</span><b>${esc(p.sku)}</b>${icon('copy', 15)}</button>` : ''}
+    ${bikePassport(p)}
     <div class="pp-likes">${icon('heart', 15)} <span data-likes="${p.id}" data-zero="0">${p.likes || 0}</span> ${'<span class="muted">в избранном</span>'}
       <button class="pp-share" id="share" type="button">${icon('send', 15)} Переслать</button>
       ${p.rating ? `<a class="pp-rt" href="#pp-reviews">${stars(p.rating.avg, 14)}<b>${String(p.rating.avg).replace('.', ',')}</b><span class="muted">${p.rating.count} ${p.rating.count % 10 === 1 && p.rating.count % 100 !== 11 ? 'отзыв' : [2, 3, 4].includes(p.rating.count % 10) && ![12, 13, 14].includes(p.rating.count % 100) ? 'отзыва' : 'отзывов'}</span></a>` : ''}</div>
     ${priceTiers(p)}
     <div class="info-row">${icon('shield', 20)}<span>Депозит ${money(p.deposit || 0)}, вернём при сдаче байка</span></div>
     ${p.specs.length ? `<div class="specs">${p.specs.map((s) => `<div class="spec">${icon('info', 18)}<div>${s.label ? `<span class="l">${esc(s.label)}:</span> ` : ''}${esc(s.value)}</div></div>`).join('')}</div>` : ''}
-    ${p.sizes.length ? `<h2 style="font-size:17px;margin:16px 0 6px">Размер</h2><div class="sizes">${p.sizes.map((s) => out.has(s)
-      ? `<button class="size out" disabled aria-disabled="true" title="Нет в наличии">${esc(s)}</button>`
-      : `<button class="size ${s === size ? 'active' : ''}" data-size="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-      ${out.size ? '<div class="muted small">Зачёркнутых размеров сейчас нет в наличии</div>' : ''}` : ''}
     <div class="divider" style="margin-top:14px"></div>
     <div class="info-row">${icon('truck', 20)}<span>${esc(settings.delivery_text)}: ${money(settings.rent.delivery_price)}, бесплатно от ${settings.rent.free_delivery_days} дней</span></div>
     <div class="info-row">${icon('palette', 20)}<span>Стили: ${settings.rent.packages.map((x) => esc(x.name)).join(', ')}. Выберешь при бронировании</span></div>
@@ -354,9 +360,6 @@ async function viewProduct(id) {
   bindFavs(app);
   track('view', p.id);
   $('#share').addEventListener('click', () => { haptic('light'); shareProduct(p); });
-  $('#sku')?.addEventListener('click', async () => {
-    if (await copyText(p.sku)) { toast('Артикул скопирован'); haptic('success'); }
-  });
   productReviews($('#pp-reviews'), p);
   productComments($('#pp-comments'), p);
   $('.pp-rt')?.addEventListener('click', (e) => { e.preventDefault(); $('#pp-reviews').scrollIntoView({ behavior: 'smooth' }); });
@@ -370,24 +373,11 @@ async function viewProduct(id) {
     const i = Math.round(trk.scrollLeft / trk.clientWidth);
     $$('#dots i').forEach((d, j) => d.classList.toggle('on', i === j));
   }, { passive: true });
-  $$('[data-size]').forEach((b) => b.addEventListener('click', () => {
-    size = b.dataset.size;
-    $$('[data-size]').forEach((x) => x.classList.toggle('active', x === b));
-    haptic('light');
-  }));
-  $('#add')?.addEventListener('click', () => {
-    if (p.sizes.length && !size) { toast('Выберите размер'); haptic('error'); return; }
-    store.addToCart(p.id, size);
-    track('cart_add', p.id, { size });
-    haptic('success');
-    const btn = $('#add');
-    btn.outerHTML = `<a class="btn light" href="#/cart">${icon('check', 20)} В корзине — оформить</a>`;
-  });
 }
 
 // «Переслать»: Telegram opens its chat picker, VK its share dialog; the link opens this product in the mini app
 async function shareProduct(p) {
-  const text = `${p.brand ? p.brand + ' · ' : ''}${p.title} — ${money(p.price)}\nВ 103 MARKET 👟`;
+  const text = `${p.brand ? p.brand + ' · ' : ''}${p.title} — от ${money(p.price)} / день\n103 RENT · Пхукет 🛵`;
   const tgBot = state.me?.bot_username;
   const tgLink = tgBot ? `https://t.me/${tgBot}?startapp=p_${p.id}` : '';
   const vkLink = vk.appId ? `https://vk.com/app${vk.appId}#p_${p.id}` : '';
@@ -402,7 +392,7 @@ async function shareProduct(p) {
   }
   const link = tgLink || vkLink || location.href;
   if (navigator.share) { try { await navigator.share({ title: p.title, text, url: link }); return; } catch {} }
-  if (await copyText(`${text}\n${link}`)) toast('Ссылка на товар скопирована');
+  if (await copyText(`${text}\n${link}`)) toast('Ссылка на байк скопирована');
 }
 
 async function viewFavorites() {
@@ -411,7 +401,7 @@ async function viewFavorites() {
   const list = store.favs.map((id) => products.find((p) => p.id === id)).filter(Boolean);
   app.innerHTML = `<div style="height:14px"></div><h1>Избранное</h1>
     ${list.length ? `<div class="grid">${list.map(card).join('')}</div>`
-      : `<div class="empty">${icon('heart', 48)}<div class="tt">Пока пусто</div>Нажмите на сердечко у товара, чтобы сохранить его<br><a class="btn sm" href="#/">Перейти в каталог</a></div>`}`;
+      : `<div class="empty">${icon('heart', 48)}<div class="tt">Пока пусто</div>Нажми на сердечко у байка, чтобы сохранить его<br><a class="btn sm" href="#/">Перейти в каталог</a></div>`}`;
   bindFavs(app, () => setTimeout(viewFavorites, 150));
 }
 

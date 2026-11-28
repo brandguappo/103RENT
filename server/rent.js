@@ -81,6 +81,7 @@ function routes(app, { str, toInt, jsonArr, productOut, LIVE, nowIso, ref, bot, 
     if (iso(from) < todayIso()) return res.status(400).json({ error: 'Дата получения уже прошла' });
     const days = Math.round((to - from) / DAY);
     if (days > 180) return res.status(400).json({ error: 'Максимальный срок аренды 180 дней' });
+    if (days < bike.min_days) return res.status(400).json({ error: `«${bike.title}» сдаётся минимум на ${bike.min_days} дн.` });
     const name = str(b.name, 100), phone = str(b.phone, 40);
     if (!name || !phone) return res.status(400).json({ error: 'Заполните имя и телефон' });
     if (phone.replace(/\D/g, '').length < 7) return res.status(400).json({ error: 'Проверьте номер телефона' });

@@ -163,6 +163,7 @@ async function viewBook(id) {
     $$('#ex [data-x]').forEach((x) => x.classList.toggle('active', b.extras.has(x.dataset.x)));
     $$('#pay [data-p]').forEach((x) => x.classList.toggle('active', x.dataset.p === b.payment));
     if (!n) { $('#sum').innerHTML = '<div class="muted small">Выбери даты, и здесь появится итог</div>'; $('#send').disabled = true; return; }
+    if (n < (p.min_days || 1)) { $('#sum').innerHTML = `<div class="muted small">${esc(p.title)} сдаётся минимум на ${p.min_days} ${plural(p.min_days, 'день', 'дня', 'дней')}. Выбери дату возврата позже.</div>`; $('#send').disabled = true; return; }
     const q = quote(p, n, b.pkg, b.delivery, rent);
     $('#sum').innerHTML = `
       <div class="kv"><span>Аренда ${esc(q.pkg.name)}, ${n} × ${money(q.per_day)}</span><span>${money(q.rent)}</span></div>
@@ -277,9 +278,9 @@ async function viewMap() {
     });
     new ml.Marker({ element: el }).setLngLat([o.lng, o.lat]).addTo(map);
   }
-  const zone = () => { const c = map.getCenter(); const n = nearest(rent.spots, c.lng, c.lat); $('#zone').textContent = map.getZoom() < 10.8 ? 'PHUKET' : (n?.name || 'PHUKET'); };
+  const zone = () => { const c = map.getCenter(); const n = nearest(rent.spots, c.lng, c.lat); const z = $('#zone'); if (z) z.textContent = map.getZoom() < 10.8 ? 'PHUKET' : (n?.name || 'PHUKET'); };
   map.on('moveend', zone);
-  const far = () => $('#gm').classList.toggle('far', map.getZoom() < 11.6);
+  const far = () => $('#gm')?.classList.toggle('far', map.getZoom() < 11.6);
   map.on('zoom', far); far();
   map.on('click', () => { card.hidden = true; });
   if (!products.length) toast('Каталог пока пуст');

@@ -18,12 +18,12 @@ const B = [
   ['ADV 160', 'Honda', 'Adventure', 450, 2700, 9500, 7000, 157, 'Для гор и плохих дорог'],
   ['XMAX 300', 'Yamaha', 'Премиум', 800, 4800, 16000, 10000, 292, 'Премиум, нужны права категории A'],
 ];
-const ins = db.prepare(`INSERT INTO products (title, brand, category_id, category_ids, price, price_week, price_month, deposit, specs, sizes, description)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?)`);
+const ins = db.prepare(`INSERT INTO products (title, brand, category_id, category_ids, price, price_week, price_month, deposit, specs, sizes, description, engine_cc, year, style, min_days)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, 2024, 'Пленка под заказ', 1)`);
 for (const [t, b, c, day, week, month, dep, cc, note] of B) {
-  const specs = [['Объём', `${cc} cc`], ['Мест', '2'], ['Особенности', note]].map(([label, value]) => ({ label, value }));
+  const specs = [['Мест', '2'], ['Особенности', note]].map(([label, value]) => ({ label, value }));
   ins.run(t, b, ids[c], JSON.stringify([ids[c]]), day, week, month, dep, JSON.stringify(specs),
-    'Демо-байк. Замените фото и описание в админ-панели.');
+    'Демо-байк. Замените фото и описание в админ-панели.', cc);
 }
 console.log('Seeded', B.length, 'bikes');
 }
