@@ -277,9 +277,9 @@ async function viewMap() {
     });
     new ml.Marker({ element: el }).setLngLat([o.lng, o.lat]).addTo(map);
   }
-  const zone = () => { const c = map.getCenter(); const n = nearest(rent.spots, c.lng, c.lat); $('#zone').textContent = map.getZoom() < 10.8 ? 'PHUKET' : (n?.name || 'PHUKET'); };
+  const zone = () => { const c = map.getCenter(); const n = nearest(rent.spots, c.lng, c.lat); const z = $('#zone'); if (z) z.textContent = map.getZoom() < 10.8 ? 'PHUKET' : (n?.name || 'PHUKET'); };
   map.on('moveend', zone);
-  const far = () => $('#gm').classList.toggle('far', map.getZoom() < 11.6);
+  const far = () => $('#gm')?.classList.toggle('far', map.getZoom() < 11.6);
   map.on('zoom', far); far();
   map.on('click', () => { card.hidden = true; });
   if (!products.length) toast('Каталог пока пуст');

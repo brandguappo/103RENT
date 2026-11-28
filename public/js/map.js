@@ -103,6 +103,14 @@ export async function createMap(el, opts = {}) {
   });
   map.touchZoomRotate.disableRotation();
   map.addControl(new ml.AttributionControl({ compact: true, customAttribution: '© OpenStreetMap · OpenFreeMap' }));
+  // Free the WebGL map once its screen is gone, so its handlers do not run on the next page
+  const off = () => {
+    if (el.isConnected) return;
+    window.removeEventListener('hashchange', later);
+    try { map.remove(); } catch {}
+  };
+  const later = () => setTimeout(off, 0);
+  window.addEventListener('hashchange', later);
   return { map, ml };
 }
 

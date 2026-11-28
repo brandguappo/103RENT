@@ -1,6 +1,6 @@
 // Profile: Telegram / VK account, personal invite link, referral tiers, points
 import { api, esc, money, icon, toast, haptic, dt, tg, inTelegram, inVK, vk, vkSend, vkAllowMessages, copyText, openOperator, $ } from './lib.js';
-import { state, openSizePicker } from './app.js';
+import { state } from './app.js';
 
 const REASON = { ref_order: 'Бронь друга', ref_bonus: 'Бонус', spent: 'Оплата брони', refund: 'Возврат', manual: 'Оператор' };
 const plural = (n, one, few, many) => {
@@ -97,10 +97,9 @@ async function viewProfile() {
       <div class="pf-title">История баллов</div>
       ${p.history.length ? p.history.map((h) => `<div class="pf-row"><span><b>${esc(REASON[h.reason] || h.reason)}</b><small>${esc(h.note || '')} · ${esc(dt(h.created_at))}</small></span>
         <span class="pf-delta ${h.delta > 0 ? 'plus' : ''}">${h.delta > 0 ? '+' : ''}${h.delta}</span></div>`).join('')
-        : `<div class="muted small">Баллов пока нет. За каждый завершённую аренду друга придёт +${p.points_per_order}.</div>`}
+        : `<div class="muted small">Баллов пока нет. За каждую завершённую аренду друга придёт +${p.points_per_order}.</div>`}
     </div>`;
 
-  $('#mySize').addEventListener('click', () => openSizePicker(() => viewProfile()));
   $('#vkMsg')?.addEventListener('click', async () => {
     if (await vkAllowMessages(true)) { toast('Готово, уведомления включены'); haptic('success'); }
   });
