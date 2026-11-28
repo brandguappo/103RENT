@@ -56,7 +56,13 @@ Node.js 22+, Express, SQLite (встроен в Node, ничего компил�
    поставит сам при старте.
 7. Откройте бота, нажмите «Байки», затем «Админ» → «Категории» и «Байки».
 
-Демо-байки для проверки: `npm run seed` (6 скутеров, только при пустом каталоге).
+Демо-байки для проверки: `npm run seed` или переменная `SEED_DEMO=1` (6 скутеров, только при пустом каталоге).
+
+### Railway
+1. New Project → Deploy from GitHub repo → `103RENT`.
+2. Variables: `BOT_TOKEN`, `OWNER_IDS`, `OPERATOR_USERNAME`, `DATA_DIR=/data`, `SEED_DEMO=1`.
+3. Добавьте Volume с путём `/data`, иначе база и фото пропадут при каждом деплое.
+4. Settings → Networking → Generate Domain, этот адрес впишите в `WEBAPP_URL` и в @BotFather.
 
 ### Локальная проверка без Telegram
 ```bash

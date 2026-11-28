@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const multer = require('multer');
 const { db, DATA_DIR, getSettings, tx } = require('./db');
 const rent = require('./rent');
+if (process.env.SEED_DEMO === '1') require('./seed').seed();
 const { authMiddleware, can, GRANTABLE, OWNER_IDS, OWNER_USERNAMES, BOT_TOKEN } = require('./auth');
 const bot = require('./bot');
 const ref = require('./referrals');

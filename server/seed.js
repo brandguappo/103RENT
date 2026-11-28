@@ -1,8 +1,10 @@
 // Demo data: `npm run seed` (only fills an empty catalog). Prices are drafts, change them in the admin panel.
+// Also runs on server start when SEED_DEMO=1 (handy on hostings without a shell, like Railway)
 const { db } = require('./db');
+function seed() {
 if (db.prepare('SELECT COUNT(*) AS n FROM products').get().n) {
   console.log('Catalog is not empty, skipping seed');
-  process.exit(0);
+  return;
 }
 const cats = ['Город', 'Комфорт', 'Спорт', 'Adventure', 'Премиум'];
 const ids = {};
@@ -24,3 +26,6 @@ for (const [t, b, c, day, week, month, dep, cc, note] of B) {
     'Демо-байк. Замените фото и описание в админ-панели.');
 }
 console.log('Seeded', B.length, 'bikes');
+}
+module.exports = { seed };
+if (require.main === module) seed();
