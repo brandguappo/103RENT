@@ -528,6 +528,53 @@ document.addEventListener('click', (e) => {
   if (b) { e.preventDefault(); back(b.dataset.back); }
 });
 
+// iOS-style back: swipe right from the left edge of the screen on any inner page
+(function edgeSwipeBack() {
+  const EDGE = 28, TRIGGER = 90;
+  let start = null, dx = 0, el = null;
+  const isRoot = () => ['/', '/map', '/orders', '/reviews', '/admin', '/profile', '/chat'].includes((location.hash.replace(/^#/, '') || '/').split('?')[0]);
+  const reset = () => {
+    app.style.transition = 'transform .2s ease'; app.style.transform = '';
+    if (el) { el.style.opacity = '0'; el.style.transform = 'translate(-40px, -50%)'; }
+    setTimeout(() => { app.style.transition = ''; }, 220);
+  };
+  document.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    start = null;
+    if (e.touches.length !== 1 || t.clientX > EDGE || isRoot()) return;
+    if (e.target.closest('.radar, .maplibregl-canvas, .sheet-wrap, input, textarea')) return;
+    start = { x: t.clientX, y: t.clientY, at: Date.now(), locked: false }; dx = 0;
+    if (!el) { el = document.createElement('div'); el.className = 'swipe-back'; el.innerHTML = icon('back', 22); document.body.appendChild(el); }
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!start) return;
+    const t = e.touches[0];
+    const x = t.clientX - start.x, y = t.clientY - start.y;
+    if (!start.locked) {
+      if (Math.abs(y) > 12 && Math.abs(y) > Math.abs(x)) { start = null; reset(); return; } // vertical scroll wins
+      if (x < 8) return;
+      start.locked = true;
+    }
+    dx = Math.max(0, x);
+    app.style.transition = 'none';
+    app.style.transform = `translateX(${Math.min(dx, 160) * 0.6}px)`;
+    const k = Math.min(1, dx / TRIGGER);
+    el.style.opacity = String(k);
+    el.style.transform = `translate(${-40 + k * 52}px, -50%) scale(${0.8 + k * 0.2})`;
+    el.classList.toggle('ready', dx >= TRIGGER);
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  const end = () => {
+    if (!start) return;
+    const fast = start.locked && dx > 45 && Date.now() - start.at < 250;
+    const go = start.locked && (dx >= TRIGGER || fast);
+    start = null; reset();
+    if (go) { haptic('light'); const b = document.querySelector('.topbar [data-back]'); back(b ? b.dataset.back : '#/'); }
+  };
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', () => { start = null; reset(); });
+})();
+
 // time in the app: a ping every 30 s while the app is on screen (see server/stats.js)
 function startPing() {
   if (!state.me) return;

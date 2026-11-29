@@ -186,6 +186,7 @@ async function viewProductForm(id, params) {
   let scheduled = !!(p.publish_at && new Date(p.publish_at) > new Date());
   app.innerHTML = `${topbar(fromCatalog ? 'Каталог' : 'Байки', backTo)}
     <h1>${isNew ? 'Новый байк' : 'Редактирование'}</h1>
+    <div class="note draft-note" id="draftNote" hidden>${icon('clock', 18)}<span id="draftText">Черновик</span><button type="button" class="btn light sm" id="draftReset">Сбросить</button></div>
     <div class="field"><label>Фотографии</label><div class="img-grid" id="imgs"></div>
       <input type="file" id="file" accept="image/*" multiple hidden>
       <div class="hint">Первое фото — обложка. До 10 фото, сжимаются автоматически.</div></div>
@@ -303,6 +304,57 @@ async function viewProductForm(id, params) {
   $$('#pub [data-p]').forEach((b) => b.addEventListener('click', () => setPub(b.dataset.p === 'later')));
   $('#pubAt').addEventListener('input', updHint);
   setPub(scheduled);
+
+  // ---------- draft: every change is kept on the phone until the bike is saved ----------
+  const DRAFT_KEY = `r103_draft_bike_${isNew ? 'new' : id}`;
+  const FIELDS = ['title', 'brand', 'cc', 'year', 'sku', 'minDays', 'style', 'price', 'deposit', 'pweek', 'pmonth', 'desc', 'sort', 'pubAt'];
+  const CHECKS = ['stock', 'active'];
+  const snapshot = () => ({
+    v: Object.fromEntries(FIELDS.map((f) => [f, $(`#${f}`).value])),
+    c: Object.fromEntries(CHECKS.map((f) => [f, $(`#${f}`).checked])),
+    images: [...images], specs: specs.map((x) => ({ ...x })), cats: [...catIds], scheduled, at: Date.now(),
+  });
+  const initial = JSON.stringify({ ...snapshot(), at: 0 });
+  const readDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch { return null; } };
+  const dropDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch {} };
+  let saveTimer = 0;
+  let saved = false; // set once the bike is saved or deleted: no draft after that
+  const writeDraft = () => {
+    clearTimeout(saveTimer);
+    if (saved || !$('#draftNote')) return; // the form is gone
+    const d = snapshot();
+    if (JSON.stringify({ ...d, at: 0 }) === initial) { dropDraft(); return; }
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch {}
+    $('#draftNote').hidden = false;
+    $('#draftText').textContent = 'Черновик сохранён на телефоне';
+  };
+  const saveDraft = () => { clearTimeout(saveTimer); saveTimer = setTimeout(writeDraft, 300); };
+  const draft = readDraft();
+  if (draft) {
+    for (const f of FIELDS) if (draft.v?.[f] != null) $(`#${f}`).value = draft.v[f];
+    for (const f of CHECKS) if (draft.c?.[f] != null) $(`#${f}`).checked = draft.c[f];
+    images.splice(0, images.length, ...(draft.images || []));
+    specs = draft.specs?.length ? draft.specs : specs;
+    catIds.splice(0, catIds.length, ...(draft.cats || []).filter((c) => cats.some((x) => x.id === c)));
+    renderImgs(); renderSpecs(); renderCats(); markBrand(); setPub(!!draft.scheduled);
+    $('#draftNote').hidden = false;
+    $('#draftText').textContent = `Восстановлен черновик от ${dt(new Date(draft.at).toISOString())}`;
+  }
+  $('#draftReset').addEventListener('click', async () => {
+    if (!(await confirmDialog('Сбросить черновик? Всё, что вы ввели, пропадёт.'))) return;
+    saved = true; dropDraft(); clearTimeout(saveTimer); go(`#/admin/products/${isNew ? 'new' : id}?r=${Date.now()}${fromCatalog ? '&from=catalog' : ''}`);
+  });
+  const onClick = (e) => { if (e.target.closest('button')) saveDraft(); };
+  app.addEventListener('input', saveDraft);
+  app.addEventListener('change', saveDraft);
+  app.addEventListener('click', onClick);
+  const unbind = () => {
+    writeDraft(); // leaving the form: keep the last keystrokes too
+    app.removeEventListener('input', saveDraft); app.removeEventListener('change', saveDraft); app.removeEventListener('click', onClick);
+    window.removeEventListener('hashchange', unbind);
+  };
+  window.addEventListener('hashchange', unbind);
+
   $('#addSpec').addEventListener('click', () => { specs.push({ label: '', value: '' }); renderSpecs(); });
 
   $('#file').addEventListener('change', async (e) => {
@@ -314,7 +366,7 @@ async function viewProductForm(id, params) {
       const form = new FormData();
       for (const f of files) form.append('files', await compressImage(f));
       const { urls } = await api('/admin/upload', { method: 'POST', form });
-      images.push(...urls); renderImgs(); toast('Фото загружены');
+      images.push(...urls); renderImgs(); saveDraft(); toast('Фото загружены');
     } catch (err) { toast(err.message); }
   });
 
@@ -335,6 +387,7 @@ async function viewProductForm(id, params) {
     const btn = $('#save'); btn.disabled = true;
     try {
       await api(isNew ? '/admin/products' : `/admin/products/${id}`, { method: isNew ? 'POST' : 'PUT', body });
+      saved = true; clearTimeout(saveTimer); dropDraft();
       haptic('success'); toast(scheduled ? `Запланировано на ${dt(body.publish_at)}` : 'Сохранено');
       await loadCatalog(true);
       go(fromCatalog && !scheduled ? backTo : scheduled ? '#/admin/products?f=scheduled' : '#/admin/products');
@@ -343,6 +396,7 @@ async function viewProductForm(id, params) {
   $('#del')?.addEventListener('click', async () => {
     if (!(await confirmDialog('Удалить байк? Это действие нельзя отменить. Чтобы просто скрыть, выключите «Показывать в каталоге».'))) return;
     await api(`/admin/products/${id}`, { method: 'DELETE' });
+    saved = true; clearTimeout(saveTimer); dropDraft();
     await loadCatalog(true);
     toast('Байк удалён'); go(fromCatalog ? '#/' : '#/admin/products');
   });
